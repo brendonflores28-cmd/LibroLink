@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Filters\V1\RecordFilter;
 use App\Http\Resources\V1\RecordResource;
 use App\Models\Record;
 
@@ -11,14 +12,12 @@ class RecordController extends APIController
      * GET /api/v1/records
      * Returns a paginated list (15 per page). Each record is transformed by RecordResource.
      */
-    public function index()
+    public function index(RecordFilter $filters)
     {
-        // ?include=author: eager load the authors in one extra query
-        if ($this->include('author')) {
-            return RecordResource::collection(Record::with('author')->paginate());
-        }
-
-        return RecordResource::collection(Record::paginate());
+        // Apply the filters from the URL (?status=A, ?title=*x*, ?include=author ...)
+        return RecordResource::collection(
+            Record::filter($filters)->paginate()
+        );
     }
 
     /**
