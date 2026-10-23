@@ -19,7 +19,7 @@ class StoreRecordRequest extends BaseRecordRequest
     }
 
     /**
-     * Validation rules for creating a record.
+     * Validation rules for creating a record (deny by default).
      */
     public function rules(): array
     {
@@ -29,21 +29,22 @@ class StoreRecordRequest extends BaseRecordRequest
             ? 'data.relationships.user.data.id'
             : 'user';
 
+        $user = $this->user();
+        $userRule = 'required|integer|exists:users,id';
+
         $rules = [
             'data' => 'required|array',
             'data.attributes' => 'required|array',
             'data.attributes.title' => 'required|string',
             'data.attributes.abstract' => 'required|string',
             'data.attributes.status' => 'required|string|in:A,C,H,X',
-            $userIdAttr => 'required|integer|exists:users,id',
+            // Default: the author must be the logged-in user
+            $userIdAttr => $userRule . '|size:' . $user->id,
         ];
 
-        // A user who may only create their own records must be the author:
-        // size:5 means the id must equal 5, the logged-in user's id.
-        $user = $this->user();
-
-        if ($user->tokenCan(Abilities::CreateOwnRecord)) {
-            $rules[$userIdAttr] .= '|size:' . $user->id;
+        // Only the broad ability lifts the restriction (managers)
+        if ($user->tokenCan(Abilities::CreateRecord)) {
+            $rules[$userIdAttr] = $userRule;
         }
 
         return $rules;
