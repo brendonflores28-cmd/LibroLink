@@ -2,14 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\UserResource;
 use App\Models\User;
 
 /**
  * Read-only view of the users who have written records (the "authors").
  */
-class AuthorsController extends Controller
+class AuthorsController extends APIController
 {
     /**
      * GET /api/v1/authors
@@ -17,6 +16,11 @@ class AuthorsController extends Controller
      */
     public function index()
     {
+        // ?include=records: load each author's records in one extra query
+        if ($this->include('records')) {
+            return UserResource::collection(User::has('records')->with('records')->paginate());
+        }
+
         return UserResource::collection(User::has('records')->paginate());
     }
 
@@ -26,6 +30,11 @@ class AuthorsController extends Controller
      */
     public function show(User $author)
     {
+        // ?include=records: load this author's records
+        if ($this->include('records')) {
+            return new UserResource($author->load('records'));
+        }
+
         return new UserResource($author);
     }
 }
