@@ -19,9 +19,9 @@ class RecordFactory extends Factory
     {
         return [
             // Three random words as the record title
-            'record'      => fake()->words(3, true),
-            // A random paragraph as the description
-            'description' => fake()->paragraph(),
+            'title'    => fake()->words(3, true),
+            // A random paragraph as the abstract
+            'abstract' => fake()->paragraph(),
             // One of the four allowed status codes
             'status'      => fake()->randomElement(['A', 'C', 'H', 'X']),
             // Creates a user for the record unless one is supplied (see recycle() below)
