@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Filters\V1\RecordFilter;
+use App\Http\Requests\Api\V1\StoreRecordRequest;
 use App\Http\Resources\V1\RecordResource;
 use App\Models\Record;
 
@@ -33,5 +34,18 @@ class RecordController extends APIController
         }
 
         return new RecordResource($record);
+    }
+
+    /**
+     * POST /api/v1/records
+     * Validates the body with StoreRecordRequest, then creates the record.
+     * Laravel answers 201 Created automatically for a newly created resource.
+     */
+    public function store(StoreRecordRequest $request)
+    {
+        // mappedAttributes() converts the nested JSON into database columns
+        return new RecordResource(
+            Record::create($request->mappedAttributes())
+        );
     }
 }
