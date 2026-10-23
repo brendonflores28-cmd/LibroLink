@@ -24,6 +24,8 @@ Route::middleware('auth:api')->group(function () {
     Route::apiResource('records', RecordController::class)->only(['index', 'show', 'store', 'destroy']);
     // PUT replaces the whole record (our own method name: replace)
     Route::put('records/{record}', [RecordController::class, 'replace']);
+    // PATCH updates only the fields that were sent
+    Route::patch('records/{record}', [RecordController::class, 'update']);
 
     // Authors are read only: list and show
     Route::apiResource('authors', AuthorsController::class)->only(['index', 'show']);

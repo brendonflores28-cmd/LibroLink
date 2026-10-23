@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Filters\V1\RecordFilter;
 use App\Http\Requests\Api\V1\ReplaceRecordRequest;
 use App\Http\Requests\Api\V1\StoreRecordRequest;
+use App\Http\Requests\Api\V1\UpdateRecordRequest;
 use App\Http\Resources\V1\RecordResource;
 use App\Models\Record;
 
@@ -67,6 +68,18 @@ class RecordController extends APIController
      */
     public function replace(ReplaceRecordRequest $request, Record $record)
     {
+        $record->update($request->mappedAttributes());
+
+        return new RecordResource($record);
+    }
+
+    /**
+     * PATCH /api/v1/records/{record}
+     * Updates only the fields that were sent (see UpdateRecordRequest).
+     */
+    public function update(UpdateRecordRequest $request, Record $record)
+    {
+        // mappedAttributes() returns only the keys present in the request
         $record->update($request->mappedAttributes());
 
         return new RecordResource($record);
