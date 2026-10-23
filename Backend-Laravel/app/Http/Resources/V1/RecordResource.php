@@ -44,6 +44,8 @@ class RecordResource extends JsonResource
                     ],
                 ],
             ],
+            // The author object, present only when requested with ?include=author
+            'includes' => new UserResource($this->whenLoaded('author')),
             // Link to this record
             'links' => [
                 'self' => route('records.show', ['record' => $this->id]),
