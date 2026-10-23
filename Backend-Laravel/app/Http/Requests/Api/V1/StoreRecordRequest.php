@@ -20,6 +20,7 @@ class StoreRecordRequest extends BaseRecordRequest
 
     /**
      * Validation rules for creating a record (deny by default).
+     * Null-safe so Scribe can read the rules while no user is logged in.
      */
     public function rules(): array
     {
@@ -39,11 +40,11 @@ class StoreRecordRequest extends BaseRecordRequest
             'data.attributes.abstract' => 'required|string',
             'data.attributes.status' => 'required|string|in:A,C,H,X',
             // Default: the author must be the logged-in user
-            $userIdAttr => $userRule . '|size:' . $user->id,
+            $userIdAttr => $user ? $userRule . '|size:' . $user->id : $userRule,
         ];
 
         // Only the broad ability lifts the restriction (managers)
-        if ($user->tokenCan(Abilities::CreateRecord)) {
+        if ($user?->tokenCan(Abilities::CreateRecord)) {
             $rules[$userIdAttr] = $userRule;
         }
 
@@ -61,5 +62,41 @@ class StoreRecordRequest extends BaseRecordRequest
                 'user' => $this->route('user')->getKey(),
             ]);
         }
+    }
+
+    /**
+     * Descriptions and examples that Scribe shows in the documentation.
+     */
+    public function bodyParameters(): array
+    {
+        $documentation = [
+            'data.attributes.title' => [
+                'description' => 'The record title.',
+                'example' => 'Machine Learning for Crop Yield Prediction',
+            ],
+            'data.attributes.abstract' => [
+                'description' => 'The record abstract.',
+                'example' => 'This study applies machine learning to predict crop yield.',
+            ],
+            'data.attributes.status' => [
+                'description' => 'The status: A, C, H or X.',
+                'example' => 'A',
+            ],
+        ];
+
+        // The author id is in the body on /records, and in the URL on /users/{user}/records
+        if ($this->routeIs('records.store')) {
+            $documentation['data.relationships.user.data.id'] = [
+                'description' => 'The id of the author assigned to the record.',
+                'example' => 1,
+            ];
+        } else {
+            $documentation['user'] = [
+                'description' => 'The author id. It is taken from the URL, so repeat the {user} path value.',
+                'example' => 1,
+            ];
+        }
+
+        return $documentation;
     }
 }
