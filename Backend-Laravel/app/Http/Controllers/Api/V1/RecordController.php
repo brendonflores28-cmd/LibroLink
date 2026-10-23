@@ -75,13 +75,17 @@ class RecordController extends APIController
 
     /**
      * PATCH /api/v1/records/{record}
-     * Updates only the fields that were sent (see UpdateRecordRequest).
+     * Updates only the fields that were sent, but only if the policy allows it.
      */
     public function update(UpdateRecordRequest $request, Record $record)
     {
-        // mappedAttributes() returns only the keys present in the request
-        $record->update($request->mappedAttributes());
+        // Ask RecordPolicy::update() (the owner may update the record)
+        if ($this->isAble('update', $record)) {
+            $record->update($request->mappedAttributes());
 
-        return new RecordResource($record);
+            return new RecordResource($record);
+        }
+
+        return $this->notAuthorized('You are not authorized to update that resource.');
     }
 }
