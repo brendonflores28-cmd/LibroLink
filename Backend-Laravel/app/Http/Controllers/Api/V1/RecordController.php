@@ -48,4 +48,15 @@ class RecordController extends APIController
             Record::create($request->mappedAttributes())
         );
     }
+
+    /**
+     * DELETE /api/v1/records/{record}
+     * Deletes the record. A missing record never reaches this method: Laravel answers 404.
+     */
+    public function destroy(Record $record)
+    {
+        $record->delete();
+
+        return $this->ok('Record successfully deleted');
+    }
 }
