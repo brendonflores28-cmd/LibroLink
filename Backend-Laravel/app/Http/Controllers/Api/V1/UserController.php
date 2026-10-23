@@ -10,6 +10,8 @@ use App\Http\Resources\V1\UserResource;
 use App\Models\User;
 
 /**
+ * @group Users
+ *
  * User management for managers: list, create, show, replace, update and delete users.
  */
 class UserController extends APIController
