@@ -22,6 +22,8 @@ Route::middleware('auth:api')->group(function () {
 
     // GET /records (list), GET /records/{record} (one record) and POST /records (create) and DELETE /records/{record}
     Route::apiResource('records', RecordController::class)->only(['index', 'show', 'store', 'destroy']);
+    // PUT replaces the whole record (our own method name: replace)
+    Route::put('records/{record}', [RecordController::class, 'replace']);
 
     // Authors are read only: list and show
     Route::apiResource('authors', AuthorsController::class)->only(['index', 'show']);

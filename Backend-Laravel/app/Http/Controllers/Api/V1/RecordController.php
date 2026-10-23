@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Filters\V1\RecordFilter;
+use App\Http\Requests\Api\V1\ReplaceRecordRequest;
 use App\Http\Requests\Api\V1\StoreRecordRequest;
 use App\Http\Resources\V1\RecordResource;
 use App\Models\Record;
@@ -58,5 +59,16 @@ class RecordController extends APIController
         $record->delete();
 
         return $this->ok('Record successfully deleted');
+    }
+
+    /**
+     * PUT /api/v1/records/{record}
+     * Replaces the whole record: every field must be sent (see ReplaceRecordRequest).
+     */
+    public function replace(ReplaceRecordRequest $request, Record $record)
+    {
+        $record->update($request->mappedAttributes());
+
+        return new RecordResource($record);
     }
 }
