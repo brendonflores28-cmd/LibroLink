@@ -40,37 +40,48 @@ class RecordController extends APIController
 
     /**
      * POST /api/v1/records
-     * Validates the body with StoreRecordRequest, then creates the record.
-     * Laravel answers 201 Created automatically for a newly created resource.
+     * Creates a record, but only if the policy allows this user to do so.
      */
     public function store(StoreRecordRequest $request)
     {
-        // mappedAttributes() converts the nested JSON into database columns
-        return new RecordResource(
-            Record::create($request->mappedAttributes())
-        );
+        // Ask RecordPolicy::store() (checks the ability stored in the token)
+        if ($this->isAble('store', Record::class)) {
+            return new RecordResource(
+                Record::create($request->mappedAttributes())
+            );
+        }
+
+        return $this->notAuthorized('You are not authorized to create that resource.');
     }
 
     /**
      * DELETE /api/v1/records/{record}
-     * Deletes the record. A missing record never reaches this method: Laravel answers 404.
+     * Deletes the record, but only if the policy allows it.
      */
     public function destroy(Record $record)
     {
-        $record->delete();
+        if ($this->isAble('delete', $record)) {
+            $record->delete();
 
-        return $this->ok('Record successfully deleted');
+            return $this->ok('Record successfully deleted');
+        }
+
+        return $this->notAuthorized('You are not authorized to delete that resource.');
     }
 
     /**
      * PUT /api/v1/records/{record}
-     * Replaces the whole record: every field must be sent (see ReplaceRecordRequest).
+     * Replaces the whole record, but only if the policy allows it.
      */
     public function replace(ReplaceRecordRequest $request, Record $record)
     {
-        $record->update($request->mappedAttributes());
+        if ($this->isAble('replace', $record)) {
+            $record->update($request->mappedAttributes());
 
-        return new RecordResource($record);
+            return new RecordResource($record);
+        }
+
+        return $this->notAuthorized('You are not authorized to replace that resource.');
     }
 
     /**
