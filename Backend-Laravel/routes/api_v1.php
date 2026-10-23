@@ -31,5 +31,13 @@ Route::middleware('auth:api')->group(function () {
     Route::apiResource('authors', AuthorsController::class)->only(['index', 'show']);
 
     // Records of one user: GET /users/{user}/records
-    Route::apiResource('users.records', UserRecordsController::class)->only(['index']);
+    Route::apiResource('users.records', UserRecordsController::class)
+        ->only(['index', 'store', 'destroy'])
+        ->scoped(); // the record must belong to the user in the URL (otherwise 404)
+
+    // PUT and PATCH use our own method names, so they are registered by hand
+    Route::put('users/{user}/records/{record}', [UserRecordsController::class, 'replace'])
+        ->scopeBindings();
+    Route::patch('users/{user}/records/{record}', [UserRecordsController::class, 'update'])
+        ->scopeBindings();
 });
