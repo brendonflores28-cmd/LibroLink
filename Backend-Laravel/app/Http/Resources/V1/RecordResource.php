@@ -22,7 +22,11 @@ class RecordResource extends JsonResource
             // The record's own fields, renamed to camelCase for the client
             'attributes' => [
                 'title' => $this->title,
-                'abstract' => $this->abstract,
+                // Shown on the detail page only: hidden on the list endpoints
+                'abstract' => $this->when(
+                    ! $request->routeIs(['records.index', 'users.records.index']),
+                    $this->abstract
+                ),
                 'status' => $this->status,
                 'createdAt' => $this->created_at,
                 'updatedAt' => $this->updated_at,
@@ -33,6 +37,10 @@ class RecordResource extends JsonResource
                     'data' => [
                         'type' => 'user',
                         'id' => $this->user_id,
+                    ],
+                    // Link to the author's own endpoint
+                    'links' => [
+                        'self' => route('authors.show', ['author' => $this->user_id]),
                     ],
                 ],
             ],
