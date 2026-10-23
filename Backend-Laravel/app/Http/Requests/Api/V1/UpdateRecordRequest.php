@@ -15,7 +15,7 @@ class UpdateRecordRequest extends BaseRecordRequest
     }
 
     /**
-     * Validation rules for updating a record. "sometimes" means:
+     * Validation rules for updating a record (deny by default). "sometimes" means:
      * validate the field only when it was sent.
      */
     public function rules(): array
@@ -24,12 +24,13 @@ class UpdateRecordRequest extends BaseRecordRequest
             'data.attributes.title' => 'sometimes|string',
             'data.attributes.abstract' => 'sometimes|string',
             'data.attributes.status' => 'sometimes|string|in:A,C,H,X',
-            'data.relationships.user.data.id' => 'sometimes|integer|exists:users,id',
+            // Default: nobody may change the author
+            'data.relationships.user.data.id' => 'prohibited',
         ];
 
-        // Users who may only update their own records cannot change the author
-        if ($this->user()->tokenCan(Abilities::UpdateOwnRecord)) {
-            $rules['data.relationships.user.data.id'] = 'prohibited';
+        // Only the broad ability lifts the restriction (managers)
+        if ($this->user()->tokenCan(Abilities::UpdateRecord)) {
+            $rules['data.relationships.user.data.id'] = 'sometimes|integer|exists:users,id';
         }
 
         return $rules;
