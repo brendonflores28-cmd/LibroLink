@@ -17,6 +17,7 @@ class UpdateRecordRequest extends BaseRecordRequest
     /**
      * Validation rules for updating a record (deny by default). "sometimes" means:
      * validate the field only when it was sent.
+     * Null-safe so Scribe can read the rules while no user is logged in.
      */
     public function rules(): array
     {
@@ -29,7 +30,7 @@ class UpdateRecordRequest extends BaseRecordRequest
         ];
 
         // Only the broad ability lifts the restriction (managers)
-        if ($this->user()->tokenCan(Abilities::UpdateRecord)) {
+        if ($this->user()?->tokenCan(Abilities::UpdateRecord)) {
             $rules['data.relationships.user.data.id'] = 'sometimes|integer|exists:users,id';
         }
 

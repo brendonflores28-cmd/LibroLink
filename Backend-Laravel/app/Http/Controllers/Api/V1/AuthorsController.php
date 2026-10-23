@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Http\Filters\V1\AuthorFilter;
 
 /**
+ * @group Authors
+ *
  * Read-only view of the users who have written records (the "authors").
  */
 class AuthorsController extends APIController

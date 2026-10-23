@@ -11,6 +11,8 @@ use App\Http\Requests\Api\V1\StoreRecordRequest;
 use App\Http\Requests\Api\V1\UpdateRecordRequest;
 
 /**
+ * @group User Records
+ *
  * Records that belong to one user: /api/v1/users/{user}/records
  */
 class UserRecordsController extends APIController
