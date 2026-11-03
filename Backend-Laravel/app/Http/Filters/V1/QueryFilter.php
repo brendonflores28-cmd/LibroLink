@@ -74,4 +74,30 @@ abstract class QueryFilter
             $this->builder->orderBy($columnName, $direction);
         }
     }
+
+    /** Split a comma separated value into a clean list. */
+    protected function list(string $value): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', $value)), fn ($v) => $v !== ''));
+    }
+
+    /** column LIKE value, where * is a wildcard. */
+    protected function like(string $column, string $value): void
+    {
+        $this->builder->where($column, 'like', str_replace('*', '%', $value));
+    }
+
+    /** One date, or "from,to". */
+    protected function dateRange(string $column, string $value): void
+    {
+        $dates = $this->list($value);
+
+        if (count($dates) > 1) {
+            $this->builder->whereBetween($column, [$dates[0].' 00:00:00', $dates[1].' 23:59:59']);
+
+            return;
+        }
+
+        $this->builder->whereDate($column, $value);
+    }
 }

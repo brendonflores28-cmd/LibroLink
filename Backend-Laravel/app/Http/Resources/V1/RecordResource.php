@@ -24,10 +24,17 @@ class RecordResource extends JsonResource
                 'title' => $this->title,
                 // Shown on the detail page only: hidden on the list endpoints
                 'abstract' => $this->when(
-                    ! $request->routeIs(['records.index', 'users.records.index']),
+                    ! $request->routeIs(['records.index', 'users.records.index', 'records.search']),
                     $this->abstract
                 ),
+                'summary' => $this->when(
+                    ! $request->routeIs(['records.index', 'users.records.index', 'records.search']),
+                    $this->summary
+                ),
                 'status' => $this->status,
+                'hasFullCopy' => $this->hasFullCopy(),
+                'indexStatus' => $this->index_status,
+                'matchScore' => $this->when(isset($this->match_score), fn () => round($this->match_score, 4)),
                 'createdAt' => $this->created_at,
                 'updatedAt' => $this->updated_at,
             ],
@@ -46,6 +53,7 @@ class RecordResource extends JsonResource
             ],
             // The author object, present only when requested with ?include=author
             'includes' => new UserResource($this->whenLoaded('author')),
+            'keywords' => $this->whenLoaded('keywords', fn () => $this->keywords->pluck('word')),
             // Link to this record
             'links' => [
                 'self' => route('records.show', ['record' => $this->id]),

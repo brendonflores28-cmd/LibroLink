@@ -1,6 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccessHoldController;
+use App\Http\Controllers\Api\V1\ActivityLogController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\KeywordController;
+use App\Http\Controllers\Api\V1\RecordChatController;
+use App\Http\Controllers\Api\V1\RecordFileController;
+use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\AuthorsController;
 use App\Http\Controllers\Api\V1\RecordController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -14,12 +20,42 @@ Route::prefix('auth')->group(function () {
 });
 
 // Protected routes: the auth:api middleware rejects requests without a valid token (401)
-Route::middleware('auth:api')->group(function () {
+Route::middleware(['auth:api', 'active', 'session.track'])->group(function () {
     Route::prefix('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
         Route::post('refresh', [AuthController::class, 'refresh']);
     });
+
+    Route::get('reports/usage', [ActivityLogController::class, 'report'])->name('reports.usage');
+
+    // Search, related records, citations
+    Route::get('records/search', [RecordController::class, 'search'])->name('records.search');
+    Route::get('records/{record}/related', [RecordController::class, 'related'])->name('records.related');
+    Route::get('records/{record}/citations', [RecordController::class, 'citations'])->name('records.citations');
+
+    // Full copy: upload (librarian), view, OCR text correction
+    Route::post('records/{record}/file', [RecordFileController::class, 'store'])->name('records.file.store');
+    Route::get('records/{record}/file', [RecordFileController::class, 'show'])->name('records.file.show');
+    Route::get('records/{record}/text', [RecordFileController::class, 'text'])->name('records.text.show');
+    Route::put('records/{record}/text', [RecordFileController::class, 'updateText'])->name('records.text.update');
+
+    // Ask the PDF
+    Route::post('records/{record}/ask', [RecordChatController::class, 'ask'])->middleware('throttle:20,1')->name('records.ask');
+    Route::get('records/{record}/chat', [RecordChatController::class, 'history'])->name('records.chat');
+    Route::get('chats', [RecordChatController::class, 'sessions'])->name('chats.index');
+
+    // Access holds
+    Route::get('holds', [AccessHoldController::class, 'index'])->name('holds.index');
+    Route::post('records/{record}/holds', [AccessHoldController::class, 'store'])->name('holds.store');
+    Route::patch('holds/{hold}', [AccessHoldController::class, 'update'])->name('holds.update');
+
+    // Keywords, sessions and audit trail
+    Route::get('keywords', [KeywordController::class, 'index'])->name('keywords.index');
+    Route::get('sessions', [SessionController::class, 'index'])->name('sessions.index');
+    Route::delete('sessions/others', [SessionController::class, 'destroyOthers'])->name('sessions.others');
+    Route::delete('sessions/{session}', [SessionController::class, 'destroy'])->name('sessions.destroy');
+    Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
 
     // GET /records (list), GET /records/{record} (one record) and POST /records (create) and DELETE /records/{record}
     Route::apiResource('records', RecordController::class)->only(['index', 'show', 'store', 'destroy']);

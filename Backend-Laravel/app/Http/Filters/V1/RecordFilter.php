@@ -50,7 +50,7 @@ class RecordFilter extends QueryFilter
      */
     public function include($value)
     {
-        $allowed = array_intersect(explode(',', $value), ['author']);
+        $allowed = array_intersect(explode(',', $value), ['author', 'keywords']);
 
         return $this->builder->with($allowed);
     }
@@ -58,6 +58,20 @@ class RecordFilter extends QueryFilter
     /**
      * ?status=A   or   ?status=A,H   (one or several statuses)
      */
+    public function keyword($value)
+    {
+        $words = array_map('strtolower', array_map('trim', explode(',', $value)));
+
+        return $this->builder->whereHas('keywords', fn ($q) => $q->whereIn('word', $words));
+    }
+
+    public function author($value)
+    {
+        $likeStr = str_replace('*', '%', $value);
+
+        return $this->builder->whereHas('author', fn ($q) => $q->where('name', 'like', $likeStr));
+    }
+
     public function status($value)
     {
         return $this->builder->whereIn('status', explode(',', $value));

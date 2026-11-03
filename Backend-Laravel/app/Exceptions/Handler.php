@@ -4,6 +4,7 @@ namespace App\Exceptions;
 
 use App\Traits\ApiResponses;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,7 @@ class Handler extends ExceptionHandler
         ModelNotFoundException::class => 'handleModelNotFoundException',
         NotFoundHttpException::class => 'handleNotFoundException',
         AuthenticationException::class => 'handleAuthenticationException',
+        AuthorizationException::class => 'handleAuthorizationException',
     ];
 
     public function render($request, Throwable $e)
@@ -88,6 +90,15 @@ class Handler extends ExceptionHandler
     }
 
     // Anything else: the status comes from the exception (for example 405) or is 500
+    protected function handleAuthorizationException(AuthorizationException $e): array
+    {
+        return [[
+            'status' => 403,
+            'message' => $e->getMessage() ?: 'You are not authorized to perform this action.',
+            'source' => '',
+        ]];
+    }
+
     protected function handleOtherException(Throwable $e): array
     {
         $status = method_exists($e, 'getStatusCode') ? $e->getStatusCode() : 500;

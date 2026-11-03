@@ -64,7 +64,7 @@ trait ApiResponses
      * 403 Forbidden: the user is logged in but is not allowed to do this.
      * Uses the standard error format, like every other error.
      */
-    protected function notAuthorized(string $message): JsonResponse
+    protected function notAuthorized(string $message = 'You are not authorized to perform this action.'): JsonResponse
     {
         return $this->error([
             [
