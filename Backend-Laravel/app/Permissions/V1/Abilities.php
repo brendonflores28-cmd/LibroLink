@@ -19,6 +19,17 @@ final class Abilities
     public const DeleteRecord = 'record:delete';
     public const DeleteOwnRecord = 'record:own:delete';
 
+    // Full-copy PDF upload (librarians only)
+    public const UploadFile = 'record:upload-file';
+
+    // Access holds: authors request, librarians and managers review
+    public const RequestHold = 'hold:request';
+    public const ReviewHold = 'hold:review';
+
+    // Sessions and audit trail (managers only)
+    public const ManageSessions = 'session:manage';
+    public const ViewReports = 'report:view';
+
     // User management abilities (managers only)
     public const CreateUser = 'user:create';
     public const UpdateUser = 'user:update';
@@ -42,6 +53,32 @@ final class Abilities
                 self::UpdateUser,
                 self::ReplaceUser,
                 self::DeleteUser,
+                self::ReviewHold,
+                self::ManageSessions,
+                self::ViewReports,
+            ];
+        }
+
+        // Librarians manage the collection and the full copies
+        if ($user->role === 'librarian') {
+            return [
+                self::CreateRecord,
+                self::UpdateRecord,
+                self::ReplaceRecord,
+                self::DeleteRecord,
+                self::UploadFile,
+                self::RequestHold,
+                self::ReviewHold,
+            ];
+        }
+
+        // Faculty may also ask to hold the full copy of their own work
+        if ($user->role === 'faculty') {
+            return [
+                self::CreateOwnRecord,
+                self::UpdateOwnRecord,
+                self::DeleteOwnRecord,
+                self::RequestHold,
             ];
         }
 

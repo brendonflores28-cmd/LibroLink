@@ -21,6 +21,9 @@ class BaseUserRequest extends FormRequest
             'data.attributes.email' => 'email',
             'data.attributes.isManager' => 'is_manager',
             'data.attributes.password' => 'password',
+            'data.attributes.role' => 'role',
+            'data.attributes.isActive' => 'is_active',
+            'data.attributes.dailyQuestionLimit' => 'daily_question_limit',
         ], $otherAttributes);
 
         $attributesToUpdate = [];
