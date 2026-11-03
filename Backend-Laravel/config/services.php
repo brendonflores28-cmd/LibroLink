@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // LibroLink NLP service (Python FastAPI in ../nlp-service).
+    'nlp' => [
+        'url' => env('NLP_SERVICE_URL', 'http://127.0.0.1:8001'),
+        'key' => env('NLP_SERVICE_KEY'),
+        'timeout' => (int) env('NLP_SERVICE_TIMEOUT', 120),
+    ],
+
 ];
