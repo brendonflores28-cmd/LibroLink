@@ -1,0 +1,109 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { api, qs, STATUSES } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import ErrorBox from './ErrorBox'
+import Pagination from './Pagination'
+import StatusBadge from './StatusBadge'
+
+const SORTS = [
+  ['-createdAt', 'Newest first'],
+  ['createdAt', 'Oldest first'],
+  ['title', 'Title A-Z'],
+  ['-title', 'Title Z-A'],
+  ['status', 'Status'],
+  ['-updatedAt', 'Recently updated'],
+]
+
+/**
+ * Paginated record list with filters (status, title), sort and include=author.
+ * Edit and delete buttons show only when the token abilities allow them.
+ */
+export default function RecordTable({ endpoint = '/records', title = 'Records', showNew = true }) {
+  const { can, canEditRecord, canDeleteRecord } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const [titleInput, setTitleInput] = useState(params.get('title') || '')
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState(null)
+  const [notice, setNotice] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const status = params.get('status') || ''
+  const sort = params.get('sort') || '-createdAt'
+  const page = Number(params.get('page') || 1)
+  const titleFilter = params.get('title') || ''
+
+  const load = useCallback(() => {
+    setLoading(true)
+    const query = qs({
+      status, sort, page, perPage: 10, include: 'author',
+      title: titleFilter ? `*${titleFilter}*` : '',
+    })
+    api('GET', endpoint + query).then((r) => { setResult(r); setError(null) }).catch(setError).finally(() => setLoading(false))
+  }, [endpoint, status, sort, page, titleFilter])
+
+  useEffect(load, [load])
+
+  function update(changes) {
+    const next = new URLSearchParams(params)
+    Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)))
+    if (!('page' in changes)) next.delete('page')
+    setParams(next)
+  }
+
+  async function remove(record) {
+    if (!window.confirm(`Delete "${record.attributes.title}"? This cannot be undone.`)) return
+    setNotice('')
+    try {
+      await api('DELETE', `/records/${record.id}`)
+      setNotice('Record deleted.')
+      load()
+    } catch (e) {
+      setError(e)
+    }
+  }
+
+  return (
+    <div>
+      <div className="page-head">
+        <h1>{title}</h1>
+        {showNew && (can('record:create') || can('record:own:create')) && <Link className="btn" to="/records/new">New record</Link>}
+      </div>
+      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); update({ title: titleInput.trim() }) }}>
+        <input value={titleInput} onChange={(e) => setTitleInput(e.target.value)} placeholder="Filter by title" aria-label="Filter by title" />
+        <select value={status} onChange={(e) => update({ status: e.target.value })} aria-label="Status filter">
+          <option value="">All statuses</option>
+          {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{k} - {v}</option>)}
+        </select>
+        <select value={sort} onChange={(e) => update({ sort: e.target.value })} aria-label="Sort">
+          {SORTS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <button className="btn-ghost">Apply</button>
+        {(status || titleFilter) && <button type="button" className="btn-link" onClick={() => { setTitleInput(''); setParams({}) }}>Clear</button>}
+      </form>
+      <ErrorBox error={error} />
+      {notice && <p className="notice success">{notice}</p>}
+      <div className="table-wrap" aria-busy={loading}>
+        <table className="table">
+          <thead><tr><th>Title</th><th>Author</th><th>Status</th><th>Added</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            {result?.data.map((r) => (
+              <tr key={r.id}>
+                <td><Link to={`/records/${r.id}`}>{r.attributes.title}</Link></td>
+                <td>{r.includes?.attributes?.name ? <Link to={`/authors/${r.relationships.author.data.id}`}>{r.includes.attributes.name}</Link> : '—'}</td>
+                <td><StatusBadge status={r.attributes.status} /></td>
+                <td className="nowrap">{new Date(r.attributes.createdAt).toLocaleDateString()}</td>
+                <td className="row-actions">
+                  {canEditRecord(r) && <Link className="btn-small btn-ghost" to={`/records/${r.id}/edit`}>Edit</Link>}
+                  {canDeleteRecord(r) && <button className="btn-small btn-danger" onClick={() => remove(r)}>Delete</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {result?.data.length === 0 && <p className="empty">No records match these filters.</p>}
+      <Pagination meta={result?.meta} onPage={(p) => update({ page: String(p) })} />
+    </div>
+  )
+}
