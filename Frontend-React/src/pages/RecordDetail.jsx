@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, qs, upload } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import CiteModal from '../components/CiteModal'
+import ErrorBox from '../components/ErrorBox'
+import FieldError from '../components/FieldError'
+import Modal from '../components/Modal'
+import StatusBadge from '../components/StatusBadge'
+
+/** Record details with actions that depend on the token abilities. */
+export default function RecordDetail() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { can, canEditRecord, canDeleteRecord, canRequestHold } = useAuth()
+  const [record, setRecord] = useState(null)
+  const [related, setRelated] = useState([])
+  const [error, setError] = useState(null)
+  const [notice, setNotice] = useState('')
+  const [citing, setCiting] = useState(false)
+  const [holding, setHolding] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef(null)
+
+  const load = useCallback(() => {
+    api('GET', `/records/${id}${qs({ include: 'author,keywords' })}`).then((r) => setRecord(r.data)).catch(setError)
+  }, [id])
+
+  useEffect(() => {
+    setRecord(null)
+    setError(null)
+    load()
+    api('GET', `/records/${id}/related`).then((r) => setRelated(r.data)).catch(() => setRelated([]))
+  }, [id, load])
+
+  async function remove() {
+    if (!window.confirm('Delete this record? This cannot be undone.')) return
+    try {
+      await api('DELETE', `/records/${id}`)
+      navigate('/records')
+    } catch (e) {
+      setError(e)
+    }
+  }
+
+  async function sendPdf(e) {
+    e.preventDefault()
+    const file = fileRef.current?.files?.[0]
+    if (!file) return
+    const form = new FormData()
+    form.append('file', file)
+    setUploading(true)
+    setError(null)
+    try {
+      await upload(`/records/${id}/file`, form)
+      setNotice('PDF uploaded and indexed.')
+      fileRef.current.value = ''
+      load()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  if (error && !record) return <ErrorBox error={error} />
+  if (!record) return <p className="muted">Loading…</p>
+
+  const a = record.attributes
+  const author = record.includes?.attributes
+  const readable = a.hasFullCopy && a.status !== 'H'
+
+  return (
+    <div className="record-page">
+      <p><Link className="btn-link small" to="/records">← All records</Link></p>
+      <header className="record-head">
+        <h1>{a.title}</h1>
+        <p className="muted">
+          By {author ? <Link to={`/authors/${record.relationships.author.data.id}`}>{author.name}</Link> : 'unknown'} · added {new Date(a.createdAt).toLocaleDateString()} <StatusBadge status={a.status} />
+        </p>
+      </header>
+      <ErrorBox error={error} />
+      {notice && <p className="notice success">{notice}</p>}
+      {a.status === 'H' && <p className="notice">This record is on hold. Only the abstract and citation are shown.</p>}
+
+      <div className="record-actions">
+        {readable && <Link className="btn" to={`/records/${id}/view`}>Open PDF and ask</Link>}
+        <button className="btn-ghost" onClick={() => setCiting(true)}>Cite</button>
+        {canEditRecord(record) && <Link className="btn-ghost" to={`/records/${id}/edit`}>Edit</Link>}
+        {canRequestHold(record) && <button className="btn-ghost" onClick={() => setHolding(true)}>Request access hold</button>}
+        {canDeleteRecord(record) && <button className="btn-danger" onClick={remove}>Delete</button>}
+      </div>
+
+      <div className="record-grid">
+        <section>
+          <h2>Abstract</h2>
+          <p className="abstract">{a.abstract}</p>
+          {a.summary && (<><h2>Summary</h2><p>{a.summary}</p></>)}
+          {(record.keywords || []).length > 0 && (
+            <>
+              <h2>Keywords</h2>
+              <div className="chips">
+                {record.keywords.map((k) => <Link key={k} className="chip" to={`/search?keyword=${encodeURIComponent(k)}`}>{k}</Link>)}
+              </div>
+            </>
+          )}
+        </section>
+        <aside>
+          <section className="panel">
+            <h2>Full copy</h2>
+            <p className="muted small">{a.hasFullCopy ? `PDF stored · index: ${a.indexStatus}` : 'No PDF has been uploaded yet.'}</p>
+            {can('record:upload-file') && (
+              <form className="upload" onSubmit={sendPdf}>
+                <input ref={fileRef} type="file" accept="application/pdf" aria-label="PDF file" required />
+                <button className="btn-small" disabled={uploading}>{uploading ? 'Uploading…' : a.hasFullCopy ? 'Replace PDF' : 'Upload PDF'}</button>
+              </form>
+            )}
+          </section>
+          <section className="panel related" id="related">
+            <h2>Related studies</h2>
+            {related.length === 0 && <p className="muted small">No related studies found.</p>}
+            <ul>
+              {related.map((r) => (
+                <li key={r.id}><Link to={`/records/${r.id}`}>{r.attributes.title}</Link></li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+      </div>
+
+      {citing && <CiteModal record={record} onClose={() => setCiting(false)} />}
+      {holding && <HoldModal recordId={id} onClose={() => setHolding(false)} onDone={() => { setHolding(false); setNotice('Hold request sent.') }} />}
+    </div>
+  )
+}
+
+function HoldModal({ recordId, onClose, onDone }) {
+  const [reason, setReason] = useState('')
+  const [endsOn, setEndsOn] = useState('')
+  const [error, setError] = useState(null)
+
+  async function submit(e) {
+    e.preventDefault()
+    setError(null)
+    try {
+      await api('POST', `/records/${recordId}/holds`, { reason, endsOn })
+      onDone()
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  return (
+    <Modal title="Request an access hold" subtitle="While approved, only the abstract and citation are shown." onClose={onClose}>
+      <form className="form" onSubmit={submit} noValidate>
+        {error && !Object.keys(error.fields || {}).length && <ErrorBox error={error} />}
+        <label>Reason<textarea name="reason" rows={4} value={reason} onChange={(e) => setReason(e.target.value)} /><FieldError error={error} name="reason" /></label>
+        <label>Hold until<input type="date" name="endsOn" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} /><FieldError error={error} name="endsOn" /></label>
+        <button className="btn">Send request</button>
+      </form>
+    </Modal>
+  )
+}

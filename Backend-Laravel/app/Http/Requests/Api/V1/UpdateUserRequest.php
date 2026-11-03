@@ -24,6 +24,9 @@ class UpdateUserRequest extends BaseUserRequest
                 Rule::unique('users', 'email')->ignore($this->route('user')),
             ],
             'data.attributes.isManager' => 'sometimes|boolean',
+            'data.attributes.role' => 'sometimes|in:user,faculty,librarian',
+            'data.attributes.isActive' => 'sometimes|boolean',
+            'data.attributes.dailyQuestionLimit' => 'sometimes|nullable|integer|min:0|max:1000',
             'data.attributes.password' => 'sometimes|string|min:8',
         ];
     }

@@ -13,6 +13,14 @@ use App\Permissions\V1\Abilities;
 class RecordPolicy
 {
     /**
+     * Every signed-in user may read records.
+     */
+    public function view(User $user, Record $record): bool
+    {
+        return true;
+    }
+
+    /**
      * May this user create a record? Needs the broad or the "own" create ability.
      */
     public function store(User $user): bool
@@ -63,5 +71,30 @@ class RecordPolicy
         }
 
         return false;
+    }
+
+    /**
+     * May this user upload the full-copy PDF? Librarians only.
+     */
+    public function upload(User $user, Record $record): bool
+    {
+        return $user->tokenCan(Abilities::UploadFile);
+    }
+
+    /**
+     * May this user correct the extracted PDF text?
+     */
+    public function editText(User $user, Record $record): bool
+    {
+        return $user->tokenCan(Abilities::UpdateRecord);
+    }
+
+    /**
+     * May this user ask to hold the full copy? Reviewers: any record. Authors: their own.
+     */
+    public function requestHold(User $user, Record $record): bool
+    {
+        return $user->tokenCan(Abilities::ReviewHold)
+            || ($user->tokenCan(Abilities::RequestHold) && $user->id === $record->user_id);
     }
 }

@@ -20,6 +20,8 @@ class UserResource extends JsonResource
                 'email' => $this->email,
                 // true for managers, false for everyone else
                 'isManager' => $this->is_manager,
+                'role' => $this->role,
+                'isActive' => $this->is_active,
                 // These fields appear only on the authors and users endpoints
                 $this->mergeWhen($request->routeIs(['authors.*', 'users.*']), [
                     'emailVerifiedAt' => $this->email_verified_at,

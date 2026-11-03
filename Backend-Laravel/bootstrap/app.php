@@ -27,6 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->alias([
+            'active' => \App\Http\Middleware\EnsureUserIsActive::class,
+            'session.track' => \App\Http\Middleware\TrackUserSession::class,
+        ]);
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {

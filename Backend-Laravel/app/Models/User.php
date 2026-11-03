@@ -15,7 +15,7 @@ use App\Http\Filters\V1\QueryFilter;
 use Illuminate\Database\Eloquent\Builder;
 use App\Permissions\V1\Abilities;
 
-#[Fillable(['name', 'email', 'password', 'is_manager'])]
+#[Fillable(['name', 'email', 'password', 'is_manager', 'role', 'is_active', 'daily_question_limit'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements JWTSubject
 {
@@ -34,6 +34,7 @@ class User extends Authenticatable implements JWTSubject
             'password' => 'hashed',
             // Returns true/false instead of 1/0
             'is_manager' => 'boolean',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -87,5 +88,21 @@ class User extends Authenticatable implements JWTSubject
         }
 
         return in_array($ability, $abilities, true);
+    }
+
+    /**
+     * Questions this user may ask the PDF assistant per day.
+     */
+    public function questionLimit(): int
+    {
+        return $this->daily_question_limit ?? config('librolink.daily_question_limit');
+    }
+
+    public function questionsAskedToday(): int
+    {
+        return ChatMessage::query()
+            ->whereHas('session', fn (Builder $q) => $q->where('user_id', $this->id))
+            ->where('created_at', '>=', now()->startOfDay())
+            ->count();
     }
 }

@@ -51,4 +51,10 @@ class APIController extends Controller
             return false;
         }
     }
+
+    /** Page size from ?perPage=, kept between 1 and 100 (default 15). */
+    protected function perPage(): int
+    {
+        return max(1, min(100, (int) request()->query('perPage', 15) ?: 15));
+    }
 }
