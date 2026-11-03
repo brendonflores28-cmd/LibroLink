@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, qs } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -16,8 +16,10 @@ export default function Holds() {
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
 
+  const latest = useRef(0)
   const load = useCallback(() => {
-    api('GET', '/holds' + qs({ status, page, include: 'record' })).then(setResult).catch(setError)
+    const mine = ++latest.current
+    api('GET', '/holds' + qs({ status, page })).then((r) => { if (mine === latest.current) setResult(r) }).catch(setError)
   }, [status, page])
   useEffect(load, [load])
 
