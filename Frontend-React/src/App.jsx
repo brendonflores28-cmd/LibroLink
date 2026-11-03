@@ -44,7 +44,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/search" element={<Search />} />
         <Route path="/records" element={<Records />} />
-        <Route path="/records/new" element={<Needs ability="record:create"><RecordForm /></Needs>} />
+        <Route path="/records/new" element={<Needs ability="record:create" alt="record:own:create"><RecordForm /></Needs>} />
         <Route path="/records/:id" element={<RecordDetail />} />
         <Route path="/records/:id/edit" element={<RecordForm />} />
         <Route path="/records/:id/view" element={<Viewer />} />

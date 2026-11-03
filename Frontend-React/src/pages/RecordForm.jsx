@@ -12,9 +12,11 @@ export default function RecordForm() {
   const navigate = useNavigate()
   const { user, can, canEditRecord } = useAuth()
   const canAssign = can('record:create') || can('record:update')
-  const [form, setForm] = useState({ title: '', abstract: '', status: 'C', authorId: canAssign ? '' : String(user.id) })
+  const [form, setForm] = useState({ title: '', abstract: '', status: 'C', authorId: String(user.id) })
+  const [picking, setPicking] = useState(false)
   const [authorQuery, setAuthorQuery] = useState('')
   const [authors, setAuthors] = useState([])
+  const chosenName = authorQuery && !picking ? authorQuery : ''
   const [loading, setLoading] = useState(editing)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -32,21 +34,20 @@ export default function RecordForm() {
   }, [id])
 
   useEffect(() => {
-    if (!canAssign || authorQuery.length < 2) return
+    if (!canAssign || !picking || authorQuery.length < 2) return
     const t = setTimeout(() => {
-      api('GET', '/authors' + qs({ name: `*${authorQuery}*`, perPage: 8 })).then((r) => setAuthors(r.data)).catch(() => {})
+      api('GET', '/users' + qs({ name: `*${authorQuery}*`, sort: 'name', perPage: 8 })).then((r) => setAuthors(r.data)).catch(() => {})
     }, 250)
     return () => clearTimeout(t)
-  }, [authorQuery, canAssign])
+  }, [authorQuery, canAssign, picking])
 
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      const body = recordBody({ ...form, authorId: canAssign ? form.authorId : '' })
-      const payload = editing ? body : recordBody({ ...form, authorId: form.authorId || user.id })
-      const res = editing ? await api('PATCH', `/records/${id}`, payload) : await api('POST', '/records', payload)
+      const body = recordBody({ ...form, authorId: editing && !canAssign ? '' : form.authorId })
+      const res = editing ? await api('PATCH', `/records/${id}`, body) : await api('POST', '/records', body)
       navigate(`/records/${res.data.id}`)
     } catch (err) {
       setError(err)
@@ -77,17 +78,24 @@ export default function RecordForm() {
           <FieldError error={error} name="status" />
         </label>
         {canAssign ? (
-          <label>Author
-            <input name="authorSearch" list="author-options" value={authorQuery} placeholder="Type a name to search"
-              onChange={(e) => {
-                setAuthorQuery(e.target.value)
-                const hit = authors.find((a) => a.attributes.name === e.target.value)
-                if (hit) setForm({ ...form, authorId: String(hit.id) })
-              }} />
-            <datalist id="author-options">{authors.map((a) => <option key={a.id} value={a.attributes.name} />)}</datalist>
-            <span className="muted small">Author id: {form.authorId || 'none chosen'}</span>
+          <div className="author-pick">
+            <label>Author
+              <input name="authorSearch" value={authorQuery} placeholder="Type a name, then pick the author" autoComplete="off"
+                onChange={(e) => { setAuthorQuery(e.target.value); setPicking(true) }} />
+            </label>
+            {picking && authors.length > 0 && (
+              <div className="author-results" role="listbox" aria-label="Matching authors">
+                {authors.map((a) => (
+                  <button type="button" role="option" key={a.id} className="chip chip-btn"
+                    onClick={() => { setForm({ ...form, authorId: String(a.id) }); setAuthorQuery(a.attributes.name); setPicking(false) }}>
+                    {a.attributes.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <span className="muted small">Chosen author: {chosenName || (form.authorId === String(user.id) ? `${user.name} (you)` : `#${form.authorId}`)}</span>
             <FieldError error={error} name="id" />
-          </label>
+          </div>
         ) : (
           <p className="muted small">You are the author of this record.</p>
         )}

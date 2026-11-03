@@ -225,7 +225,7 @@ select, input, textarea { border: 1px solid var(--line); border-radius: 6px; pad
 textarea.ocr { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; margin: 0.5rem 0; }
 .saved { color: var(--match); font-weight: 600; }
 .toolbar { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; position: relative; }
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .table th { color: var(--ink-soft); font-weight: 600; font-size: 0.88rem; }
@@ -327,7 +327,7 @@ ul.rank { list-style: none; padding: 0; }
 .toolbar { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
 a.btn-small, a.btn-ghost { text-decoration: none; }
 @media (max-width: 900px) {
-  .shell { grid-template-columns: 1fr; }
+  .shell { grid-template-columns: minmax(0, 1fr); }
   .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
   .sidebar { display: none; position: static; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar.open { display: flex; }
@@ -338,4 +338,14 @@ a.btn-small, a.btn-ghost { text-decoration: none; }
 @media (max-width: 760px) {
   .topbar { flex-wrap: nowrap; }
   .table th, .table td { padding: 0.5rem 0.55rem; }
+}
+.author-pick { display: flex; flex-direction: column; gap: 0.3rem; }
+.author-results { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.author-results .chip-btn { cursor: pointer; }
+.page { min-width: 0; }
+.searchbox { min-width: 0; }
+.searchbox input { min-width: 0; flex: 1; }
+@media (max-width: 760px) {
+  .searchbox { flex-wrap: wrap; }
+  .searchbox .btn { width: 100%; }
 }
