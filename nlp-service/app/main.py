@@ -62,6 +62,43 @@ AUTHORSHIP = re.compile(
 )
 
 
+INTENTS = [
+    (re.compile(r"finding|result|conclu|outcome|discover", re.I), "results findings revealed showed indicated conclusion recommendation"),
+    (re.compile(r"method|design|approach|procedure|instrument|sampl", re.I), "methodology research design instrument data gathering sampling statistical treatment"),
+    (re.compile(r"respondent|participant|sample|population|subject", re.I), "respondents participants sample population selected"),
+    (re.compile(r"problem|objective|purpose|aim", re.I), "statement of the problem objectives purpose of the study aimed to"),
+    (re.compile(r"recommend|future|suggest", re.I), "recommendations future researchers suggested"),
+]
+
+
+def _extractive(question: str, passages: list[dict], overview: bool) -> str:
+    """No LLM: answer with the 3 sentences that best match the question, each cited."""
+    import numpy as np
+
+    sentences: list[tuple[str, int]] = []
+    for p in passages:
+        for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9“\"(])", re.sub(r"\s+", " ", p["text"])):
+            s = s.strip()
+            junk = re.search(r"https?://|doi\.org|\bpp?\.\s*\d|\(\d{4}\)\.|\d+\(\d+\),|Journal|ISSN|Copyright|\bet al\.", s)
+            if 40 <= len(s) <= 400 and not junk and not re.match(r"^(Page \d|Table \d|Figure \d)", s):
+                sentences.append((s, p["page"]))
+    if not sentences:
+        return llm.fallback(passages)
+
+    if overview:
+        picked = sentences[:3]
+    else:
+        hint = " ".join(extra for rx, extra in INTENTS if rx.search(question))
+        query = embeddings.embed_one(f"{question} {hint}".strip())
+        vectors = embeddings.embed([s for s, _ in sentences])
+        scores = np.asarray(vectors) @ np.asarray(query)
+        best = sorted(np.argsort(-scores)[:3])
+        picked = [sentences[i] for i in best]
+
+    body = " ".join(f"{s} (p. {page})" for s, page in picked)
+    return body + "\n\n(Quoted from the paper. Add a Gemini key to get written answers.)"
+
+
 # ----- helpers -----
 
 def _index_text(record_id: int, title: str, abstract: str, pages: list[str]) -> dict:
@@ -162,7 +199,8 @@ def ask(record_id: int, body: AskIn) -> dict:
     if history and len(body.question.split()) < 6:
         query = f"{history[-1]['question']} {body.question}"
 
-    ranked = store.top_chunks(record_id, embeddings.embed_one(query), config.TOP_K)
+    hint = " ".join(extra for rx, extra in INTENTS if rx.search(body.question))
+    ranked = store.top_chunks(record_id, embeddings.embed_one(f"{query} {hint}".strip()), config.TOP_K + (3 if hint else 0))
     passages = [p for p in ranked if p["score"] >= config.MIN_SCORE]
     overview = bool(OVERVIEW.search(body.question))
 
@@ -200,7 +238,7 @@ def ask(record_id: int, body: AskIn) -> dict:
     written = llm.answer(body.question, passages, history)
 
     if written is None:
-        return {"answer": llm.fallback(passages), "sources": sources, "answered_by_llm": False, "found": True}
+        return {"answer": _extractive(body.question, passages, overview), "sources": sources, "answered_by_llm": False, "found": True}
 
     found = written.strip() != llm.NOT_FOUND
     return {"answer": written, "sources": sources if found else [], "answered_by_llm": True, "found": found}
