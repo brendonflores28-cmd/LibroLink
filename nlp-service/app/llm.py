@@ -76,9 +76,10 @@ def _gemini(prompt: str) -> str | None:
         {
             "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 800},
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900, "thinkingConfig": {"thinkingBudget": 0}},
         },
         {"x-goog-api-key": config.GEMINI_API_KEY},
+        timeout=40,
     )
     parts = data["candidates"][0]["content"]["parts"]
     return "".join(p.get("text", "") for p in parts).strip() or None
