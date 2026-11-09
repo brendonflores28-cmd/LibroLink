@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth'
 import { ROLE_LABELS } from '../lib/api'
 import FooterLinks from './FooterLinks'
 import Logo from './Logo'
+import Tutorial, { DRAWER_EVENT } from './Tutorial'
 
 function initials(name = '') {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?'
@@ -16,13 +17,13 @@ function initials(name = '') {
 function links({ role, can }) {
   return [
     { to: '/', label: 'Home', icon: Home, end: true },
-    { to: '/search', label: 'Smart Search', icon: Search },
-    { to: '/records', label: 'Records', icon: Library },
+    { to: '/search', label: 'Smart Search', icon: Search, tour: 'nav-search' },
+    { to: '/records', label: 'Records', icon: Library, tour: role === 'librarian' ? 'nav-role' : undefined },
     { to: '/authors', label: 'Authors', icon: Users },
     { to: '/chats', label: 'My Chats', icon: MessageSquare },
-    can('record:own:create') && { to: '/my-records', label: role === 'faculty' ? 'My Publications' : 'My Records', icon: FileText },
+    can('record:own:create') && { to: '/my-records', label: role === 'faculty' ? 'My Publications' : 'My Records', icon: FileText, tour: 'nav-role' },
     (can('hold:request') || can('hold:review')) && { to: '/holds', label: 'Access Holds', icon: Lock },
-    role === 'manager' && { to: '/admin/users', label: 'Users', icon: UserCog, group: 'Manager' },
+    role === 'manager' && { to: '/admin/users', label: 'Users', icon: UserCog, group: 'Manager', tour: 'nav-role' },
     role === 'manager' && { to: '/admin/audit', label: 'Audit Trail', icon: ClipboardList },
     role === 'manager' && { to: '/admin/sessions', label: 'Sessions', icon: ShieldCheck },
   ].filter(Boolean)
@@ -38,6 +39,12 @@ export default function Layout() {
   const inViewer = /\/records\/\d+\/view$/.test(location.pathname)
 
   useEffect(() => { setNavOpen(false); setMenuOpen(false) }, [location.pathname])
+  // The tour opens and closes the phone menu so it can point at menu items.
+  useEffect(() => {
+    const onDrawer = (e) => setNavOpen(Boolean(e.detail?.open))
+    window.addEventListener(DRAWER_EVENT, onDrawer)
+    return () => window.removeEventListener(DRAWER_EVENT, onDrawer)
+  }, [])
 
   return (
     <div className={`app${inViewer ? ' app-viewer' : ''}`}>
@@ -51,7 +58,7 @@ export default function Layout() {
           <NavLink to="/records"><BookOpen size={16} /> Records</NavLink>
         </nav>
         <div className="usermenu">
-          <button className="avatar" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} title={user.name}>
+          <button className="avatar" data-tour="user-menu" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} title={user.name}>
             {initials(user.name)}
           </button>
           {menuOpen && (
@@ -71,7 +78,7 @@ export default function Layout() {
           {items.map((l) => (
             <div key={l.to}>
               {l.group && <p className="side-group">{l.group}</p>}
-              <NavLink to={l.to} end={l.end}><l.icon size={18} aria-hidden="true" /> {l.label}</NavLink>
+              <NavLink to={l.to} end={l.end} data-tour={l.tour}><l.icon size={18} aria-hidden="true" /> {l.label}</NavLink>
             </div>
           ))}
         </aside>
@@ -80,6 +87,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      <Tutorial />
       {!inViewer && (
         <footer className="footer">
           <FooterLinks />

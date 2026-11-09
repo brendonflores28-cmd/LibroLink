@@ -19,7 +19,6 @@ import Users from './pages/admin/Users'
 import Audit from './pages/admin/Audit'
 import Sessions from './pages/admin/Sessions'
 import { Cookies, Privacy, Terms } from './pages/Legal'
-import Tutorial from './components/Tutorial'
 import CookieNotice from './components/CookieNotice'
 
 function Protected({ children }) {
@@ -67,7 +66,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-    <Tutorial />
     <CookieNotice />
     </>
   )
