@@ -223,7 +223,7 @@ def ask(record_id: int, body: AskIn) -> dict:
             found = written.strip() != llm.NOT_FOUND
             return {"answer": written, "sources": sources if found else [], "answered_by_llm": True, "found": found}
 
-    if record and (overview or not passages):
+    if record and record.get("abstract"):
         # Broad questions ("what is this about?") are answered from the title and abstract.
         head = {"page": 1, "text": f"Title: {record['title']}. Abstract: {record['abstract']}"[:1500], "score": 1.0}
         if record["abstract"]:
