@@ -8,6 +8,8 @@ requires the X-Api-Key header to match API_KEY.
 """
 from __future__ import annotations
 
+import re
+
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
@@ -46,6 +48,12 @@ class Turn(BaseModel):
 class AskIn(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     history: list[Turn] = []
+
+
+OVERVIEW = re.compile(
+    r"\b(about|summar\w*|overview|purpose|objective|aim|topic|gist|main idea|tl;?dr|explain (this|the) (paper|study|thesis)|what (is|does) (this|it|the)\b)",
+    re.I,
+)
 
 
 # ----- helpers -----
@@ -148,7 +156,18 @@ def ask(record_id: int, body: AskIn) -> dict:
     if history and len(body.question.split()) < 6:
         query = f"{history[-1]['question']} {body.question}"
 
-    passages = [p for p in store.top_chunks(record_id, embeddings.embed_one(query), config.TOP_K) if p["score"] >= config.MIN_SCORE]
+    ranked = store.top_chunks(record_id, embeddings.embed_one(query), config.TOP_K)
+    passages = [p for p in ranked if p["score"] >= config.MIN_SCORE]
+    overview = bool(OVERVIEW.search(body.question))
+
+    record = store.get_record(record_id)
+    if record and (overview or not passages):
+        # Broad questions ("what is this about?") are answered from the title and abstract.
+        head = {"page": 1, "text": f"Title: {record['title']}. Abstract: {record['abstract']}"[:1500], "score": 1.0}
+        if record["abstract"]:
+            passages = [head] + (passages or ranked[:2])
+    if not passages and ranked and ranked[0]["score"] >= config.WEAK_SCORE:
+        passages = ranked[:2]
 
     if not passages:
         return {"answer": llm.NOT_FOUND, "sources": [], "answered_by_llm": False, "found": False}
