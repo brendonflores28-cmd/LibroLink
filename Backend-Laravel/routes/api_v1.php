@@ -14,13 +14,13 @@ use App\Http\Controllers\Api\V1\UserRecordsController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes: no token needed
-Route::prefix('auth')->group(function () {
+Route::prefix('auth')->middleware('throttle:auth')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
     Route::post('login', [AuthController::class, 'login']);
 });
 
 // Protected routes: the auth:api middleware rejects requests without a valid token (401)
-Route::middleware(['auth:api', 'active', 'session.track'])->group(function () {
+Route::middleware(['auth:api', 'active', 'session.track', 'throttle:api'])->group(function () {
     Route::prefix('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
@@ -35,7 +35,7 @@ Route::middleware(['auth:api', 'active', 'session.track'])->group(function () {
     Route::get('records/{record}/citations', [RecordController::class, 'citations'])->name('records.citations');
 
     // Full copy: upload (librarian), view, OCR text correction
-    Route::post('records/{record}/file', [RecordFileController::class, 'store'])->name('records.file.store');
+    Route::post('records/{record}/file', [RecordFileController::class, 'store'])->middleware('throttle:uploads')->name('records.file.store');
     Route::get('records/{record}/file', [RecordFileController::class, 'show'])->name('records.file.show');
     Route::get('records/{record}/text', [RecordFileController::class, 'text'])->name('records.text.show');
     Route::put('records/{record}/text', [RecordFileController::class, 'updateText'])->name('records.text.update');

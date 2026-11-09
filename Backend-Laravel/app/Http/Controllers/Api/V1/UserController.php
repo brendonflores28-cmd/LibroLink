@@ -22,8 +22,12 @@ class UserController extends APIController
      */
     public function index(AuthorFilter $filters)
     {
+        if (! $this->isAble('viewAny', User::class)) {
+            return $this->notAuthorized('You are not authorized to list users.');
+        }
+
         return UserResource::collection(
-            User::filter($filters)->paginate()
+            User::filter($filters)->paginate($this->perPage())->withQueryString()
         );
     }
 
@@ -46,6 +50,10 @@ class UserController extends APIController
      */
     public function show(User $user)
     {
+        if (! $this->isAble('view', $user)) {
+            return $this->notAuthorized('You are not authorized to view that user.');
+        }
+
         if ($this->include('records')) {
             return new UserResource($user->load('records'));
         }

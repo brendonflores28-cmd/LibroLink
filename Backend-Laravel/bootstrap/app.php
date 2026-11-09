@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->appendToGroup('api', \App\Http\Middleware\SecurityHeaders::class);
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES') ? explode(',', env('TRUSTED_PROXIES')) : null);
         $middleware->alias([
             'active' => \App\Http\Middleware\EnsureUserIsActive::class,
             'session.track' => \App\Http\Middleware\TrackUserSession::class,

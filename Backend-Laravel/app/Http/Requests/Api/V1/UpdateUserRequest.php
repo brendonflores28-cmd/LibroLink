@@ -27,7 +27,7 @@ class UpdateUserRequest extends BaseUserRequest
             'data.attributes.role' => 'sometimes|in:user,faculty,librarian',
             'data.attributes.isActive' => 'sometimes|boolean',
             'data.attributes.dailyQuestionLimit' => 'sometimes|nullable|integer|min:0|max:1000',
-            'data.attributes.password' => 'sometimes|string|min:8',
+            'data.attributes.password' => ['sometimes', 'string', \Illuminate\Validation\Rules\Password::min(8)->letters()->mixedCase()->numbers()],
         ];
     }
 }

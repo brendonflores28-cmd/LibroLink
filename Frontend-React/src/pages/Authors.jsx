@@ -25,12 +25,11 @@ export default function Authors() {
       <ErrorBox error={error} />
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Name</th><th>E-mail</th><th>Joined</th></tr></thead>
+          <thead><tr><th>Name</th><th>Joined</th></tr></thead>
           <tbody>
             {result?.data.map((a) => (
               <tr key={a.id}>
                 <td><Link to={`/authors/${a.id}`}>{a.attributes.name}</Link></td>
-                <td>{a.attributes.email}</td>
                 <td>{new Date(a.attributes.createdAt).toLocaleDateString()}</td>
               </tr>
             ))}
