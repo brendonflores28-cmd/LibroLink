@@ -65,7 +65,13 @@ export async function api(method, path, body, config = {}) {
 }
 
 /** multipart/form-data upload (PDF). */
-export const upload = (path, formData) => api('POST', path, formData)
+export const MAX_PDF_MB = 50
+
+/** Multipart upload with progress (0-100) reported to onProgress. Long timeout: OCR can take minutes. */
+export const upload = (path, formData, onProgress) => api('POST', path, formData, {
+  timeout: 10 * 60 * 1000,
+  onUploadProgress: (e) => e.total && onProgress?.(Math.round((e.loaded / e.total) * 100)),
+})
 
 /** Binary download used by the PDF viewer (sends the token, so the PDF is never public). */
 export async function fetchBytes(path) {

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { fetchBytes } from '../lib/api'
@@ -13,6 +13,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
  */
 const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName }, ref) {
   const canvasRef = useRef(null)
+  const stageRef = useRef(null)
   const [pdf, setPdf] = useState(null)
   const [page, setPage] = useState(1)
   const [scale, setScale] = useState(1.2)
@@ -39,6 +40,18 @@ const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName }, ref) {
       doc?.destroy()
     }
   }, [recordId])
+
+  /** Scale that makes the first page fill the available width (phones get a smaller page). */
+  const fitWidth = useCallback(() => {
+    if (!pdf || !stageRef.current) return
+    pdf.getPage(1).then((p) => {
+      const width = stageRef.current.clientWidth - 24
+      const fit = width / p.getViewport({ scale: 1 }).width
+      setScale(Math.min(2, Math.max(0.4, Math.round(fit * 10) / 10)))
+    })
+  }, [pdf])
+
+  useEffect(() => { fitWidth() }, [fitWidth])
 
   useEffect(() => {
     if (!pdf || !canvasRef.current) return
@@ -77,10 +90,11 @@ const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName }, ref) {
         <button className="btn-ghost" onClick={() => setScale((s) => Math.max(0.6, s - 0.2))} aria-label="Zoom out">−</button>
         <span>{Math.round(scale * 100)}%</span>
         <button className="btn-ghost" onClick={() => setScale((s) => Math.min(3, s + 0.2))} aria-label="Zoom in">+</button>
+        <button className="btn-ghost" onClick={fitWidth} aria-label="Fit to width">Fit</button>
         <span className="sep" />
         <span className="muted">Download disabled</span>
       </div>
-      <div className="viewer-stage" onContextMenu={(e) => e.preventDefault()}>
+      <div className="viewer-stage" ref={stageRef} onContextMenu={(e) => e.preventDefault()}>
         {!pdf && <p className="muted pad">Loading the full copy…</p>}
         <div className="page-wrap">
           <canvas ref={canvasRef} />

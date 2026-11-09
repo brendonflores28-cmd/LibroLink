@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, qs, upload } from '../lib/api'
+import { api, MAX_PDF_MB, qs, upload } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import CiteModal from '../components/CiteModal'
 import ErrorBox from '../components/ErrorBox'
@@ -20,6 +20,7 @@ export default function RecordDetail() {
   const [citing, setCiting] = useState(false)
   const [holding, setHolding] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState(0)
   const fileRef = useRef(null)
 
   const load = useCallback(() => {
@@ -47,12 +48,18 @@ export default function RecordDetail() {
     e.preventDefault()
     const file = fileRef.current?.files?.[0]
     if (!file) return
+    if (file.size > MAX_PDF_MB * 1024 * 1024) {
+      const message = `The PDF is larger than ${MAX_PDF_MB} MB.`
+      setError({ message, errors: [{ message }] })
+      return
+    }
     const form = new FormData()
     form.append('file', file)
     setUploading(true)
     setError(null)
     try {
-      await upload(`/records/${id}/file`, form)
+      setProgress(0)
+      await upload(`/records/${id}/file`, form, setProgress)
       setNotice('PDF uploaded and indexed.')
       fileRef.current.value = ''
       load()
@@ -112,7 +119,9 @@ export default function RecordDetail() {
             {can('record:upload-file') && (
               <form className="upload" onSubmit={sendPdf}>
                 <input ref={fileRef} type="file" accept="application/pdf" aria-label="PDF file" required />
-                <button className="btn-small" disabled={uploading}>{uploading ? 'Uploading…' : a.hasFullCopy ? 'Replace PDF' : 'Upload PDF'}</button>
+                {uploading && <progress className="upload-bar" max="100" value={progress} aria-label="Upload progress" />}
+                <p className="muted small">PDF only, up to {MAX_PDF_MB} MB. Scanned pages are read with OCR, so large files can take a few minutes.</p>
+                <button className="btn-small" disabled={uploading}>{uploading ? (progress < 100 ? `Uploading ${progress}%` : 'Reading the PDF…') : a.hasFullCopy ? 'Replace PDF' : 'Upload PDF'}</button>
               </form>
             )}
           </section>

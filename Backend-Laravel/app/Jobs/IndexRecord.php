@@ -29,6 +29,9 @@ class IndexRecord implements ShouldQueue
 
     public function handle(NlpClient $nlp): void
     {
+        // Reading a long PDF (OCR, embeddings) can take minutes, also when the job runs inside the upload request
+        @set_time_limit(900);
+
         $record = Record::find($this->recordId);
 
         if (! $record) {
