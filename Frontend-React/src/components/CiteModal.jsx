@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { toast } from '../lib/notify'
 import { api } from '../lib/api'
 import Modal from './Modal'
 import ErrorBox from './ErrorBox'
@@ -23,11 +24,26 @@ export default function CiteModal({ record, onClose }) {
 
   async function copy(key) {
     try {
-      await navigator.clipboard.writeText(citations[key].text)
+      try {
+        await navigator.clipboard.writeText(citations[key].text)
+      } catch {
+        // Older browsers, or no clipboard permission: copy through a temporary text box.
+        const box = document.createElement('textarea')
+        box.value = citations[key].text
+        box.style.position = 'fixed'
+        box.style.opacity = '0'
+        document.body.appendChild(box)
+        box.select()
+        const ok = document.execCommand('copy')
+        box.remove()
+        if (!ok) throw new Error('copy failed')
+      }
       setCopied(key)
+      toast(`${key.toUpperCase()} citation copied`)
       setTimeout(() => setCopied(null), 1600)
     } catch {
       setCopied(null)
+      toast('Could not copy. Select the text and copy it manually.', 'error')
     }
   }
 

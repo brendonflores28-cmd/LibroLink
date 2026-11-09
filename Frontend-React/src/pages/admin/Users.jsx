@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, qs, ROLE_LABELS } from '../../lib/api'
+import { ask, toast } from '../../lib/notify'
 import ErrorBox from '../../components/ErrorBox'
 import FieldError from '../../components/FieldError'
 import Modal from '../../components/Modal'
@@ -14,7 +15,6 @@ export default function Users() {
   const [page, setPage] = useState(1)
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
-  const [notice, setNotice] = useState('')
   const [editing, setEditing] = useState(null) // null | 'new' | user resource
 
   const load = useCallback(() => {
@@ -23,11 +23,11 @@ export default function Users() {
   useEffect(load, [load])
 
   async function remove(u) {
-    if (!window.confirm(`Delete ${u.attributes.name}? Their records are deleted too.`)) return
+    if (!(await ask({ title: `Delete ${u.attributes.name}?`, text: 'Their records and chats are deleted too. This cannot be undone.', confirmText: 'Delete user', danger: true }))) return
     setError(null)
     try {
       await api('DELETE', `/users/${u.id}`)
-      setNotice('User deleted.')
+      toast('User deleted')
       load()
     } catch (e) {
       setError(e)
@@ -45,7 +45,6 @@ export default function Users() {
         <button className="btn-ghost">Search</button>
       </form>
       <ErrorBox error={error} />
-      {notice && <p className="notice success">{notice}</p>}
       <div className="table-wrap">
         <table className="table">
           <thead><tr><th>Name</th><th>E-mail</th><th>Role</th><th>Active</th><th><span className="sr-only">Actions</span></th></tr></thead>
@@ -73,7 +72,7 @@ export default function Users() {
         <UserModal
           user={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={(msg) => { setEditing(null); setNotice(msg); load() }}
+          onSaved={(msg) => { setEditing(null); toast(msg); load() }}
         />
       )}
     </div>

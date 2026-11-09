@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, qs, STATUSES } from '../lib/api'
+import { ask, toast } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import ErrorBox from './ErrorBox'
 import Pagination from './Pagination'
@@ -25,7 +26,6 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
   const [titleInput, setTitleInput] = useState(params.get('title') || '')
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
-  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
 
   const status = params.get('status') || ''
@@ -52,11 +52,10 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
   }
 
   async function remove(record) {
-    if (!window.confirm(`Delete "${record.attributes.title}"? This cannot be undone.`)) return
-    setNotice('')
+    if (!(await ask({ title: 'Delete this record?', text: record.attributes.title, confirmText: 'Delete record', danger: true }))) return
     try {
       await api('DELETE', `/records/${record.id}`)
-      setNotice('Record deleted.')
+      toast('Record deleted')
       load()
     } catch (e) {
       setError(e)
@@ -82,7 +81,6 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
         {(status || titleFilter) && <button type="button" className="btn-link" onClick={() => { setTitleInput(''); setParams({}) }}>Clear</button>}
       </form>
       <ErrorBox error={error} />
-      {notice && <p className="notice success">{notice}</p>}
       <div className="table-wrap" aria-busy={loading}>
         <table className="table">
           <thead><tr><th>Title</th><th>Author</th><th>Status</th><th>Added</th><th><span className="sr-only">Actions</span></th></tr></thead>
