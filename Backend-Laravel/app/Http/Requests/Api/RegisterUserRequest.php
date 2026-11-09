@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
 
 /**
  * Validates the data sent to POST /api/v1/auth/register.
@@ -27,7 +28,7 @@ class RegisterUserRequest extends FormRequest
             // unique:users,email rejects an email that is already registered
             'email'    => ['required', 'email', 'max:255', 'unique:users,email'],
             // confirmed requires a matching password_confirmation field
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', Password::min(8)->letters()->mixedCase()->numbers(), 'confirmed'],
         ];
     }
 }

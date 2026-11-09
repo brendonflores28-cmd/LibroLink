@@ -21,7 +21,7 @@ class AuthorsController extends APIController
     {
         // Authors only, with the filters and sorting from the URL applied
         return UserResource::collection(
-            User::has('records')->filter($filters)->paginate()
+            User::has('records')->filter($filters)->paginate($this->perPage())->withQueryString()
         );
     }
 

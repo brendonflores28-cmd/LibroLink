@@ -17,14 +17,16 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'attributes' => [
                 'name' => $this->name,
-                'email' => $this->email,
-                // true for managers, false for everyone else
-                'isManager' => $this->is_manager,
-                'role' => $this->role,
-                'isActive' => $this->is_active,
+                // Private fields: only the user and staff who manage users or records see them
+                $this->mergeWhen($this->canSeeDetails($request), [
+                    'email' => $this->email,
+                    'isManager' => $this->is_manager,
+                    'role' => $this->role,
+                    'isActive' => $this->is_active,
+                    'emailVerifiedAt' => $this->email_verified_at,
+                ]),
                 // These fields appear only on the authors and users endpoints
                 $this->mergeWhen($request->routeIs(['authors.*', 'users.*']), [
-                    'emailVerifiedAt' => $this->email_verified_at,
                     'createdAt' => $this->created_at,
                     'updatedAt' => $this->updated_at,
                 ]),
@@ -36,5 +38,21 @@ class UserResource extends JsonResource
                 'self' => route('authors.show', ['author' => $this->id]),
             ],
         ];
+    }
+
+    /**
+     * E-mail, role and flags are private: only the user, and staff who manage users or records, see them.
+     */
+    private function canSeeDetails(Request $request): bool
+    {
+        $viewer = $request->user();
+
+        if (! $viewer) {
+            return false;
+        }
+
+        return $viewer->id === $this->id
+            || $viewer->tokenCan(\App\Permissions\V1\Abilities::UpdateUser)
+            || $viewer->tokenCan(\App\Permissions\V1\Abilities::CreateRecord);
     }
 }

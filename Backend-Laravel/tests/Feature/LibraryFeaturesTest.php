@@ -48,7 +48,7 @@ class LibraryFeaturesTest extends TestCase
         [$librarian, $lib] = $this->login(['role' => 'librarian']);
         [, $manager] = $this->login(['is_manager' => true]);
         $record = $this->record($librarian);
-        $pdf = UploadedFile::fake()->create('paper.pdf', 100, 'application/pdf');
+        $pdf = UploadedFile::fake()->createWithContent('paper.pdf', '%PDF-1.4 test');
 
         $this->post("/api/v1/records/{$record->id}/file", ['file' => $pdf], $manager + ['Accept' => 'application/json'])
             ->assertStatus(403)

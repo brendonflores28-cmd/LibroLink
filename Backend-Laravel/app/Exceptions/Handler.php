@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use App\Http\Middleware\SecurityHeaders;
 use App\Traits\ApiResponses;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -35,10 +36,10 @@ class Handler extends ExceptionHandler
         $handler = $this->handlers[get_class($e)] ?? null;
 
         if ($handler) {
-            return $this->error($this->$handler($e));
+            return SecurityHeaders::apply($request, $this->error($this->$handler($e)));
         }
 
-        return $this->error($this->handleOtherException($e));
+        return SecurityHeaders::apply($request, $this->error($this->handleOtherException($e)));
     }
 
     // 422: one error object per invalid field message

@@ -34,4 +34,17 @@ class UserPolicy
     {
         return $user->tokenCan(Abilities::DeleteUser);
     }
+
+    /**
+     * Listing or opening user accounts is for staff who manage users or assign record authors.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $user->tokenCan(Abilities::UpdateUser) || $user->tokenCan(Abilities::CreateRecord);
+    }
+
+    public function view(User $user, User $model): bool
+    {
+        return $user->id === $model->id || $this->viewAny($user);
+    }
 }
