@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { HOME_BY_ROLE, useAuth } from '../lib/auth'
 import ErrorBox from '../components/ErrorBox'
+import FooterLinks from '../components/FooterLinks'
 
 export default function Login() {
   const { login } = useAuth()
@@ -37,6 +38,7 @@ export default function Login() {
           <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
         <p className="small">New student? <Link to="/register">Create an account</Link></p>
+        <FooterLinks />
       </div>
     </div>
   )

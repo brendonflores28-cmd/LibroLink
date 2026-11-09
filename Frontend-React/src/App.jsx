@@ -18,6 +18,9 @@ import Account from './pages/Account'
 import Users from './pages/admin/Users'
 import Audit from './pages/admin/Audit'
 import Sessions from './pages/admin/Sessions'
+import { Cookies, Privacy, Terms } from './pages/Legal'
+import Tutorial from './components/Tutorial'
+import CookieNotice from './components/CookieNotice'
 
 function Protected({ children }) {
   const { user, loading } = useAuth()
@@ -37,7 +40,11 @@ export default function App() {
   const { user, role } = useAuth()
   const landing = HOME_BY_ROLE[role] || '/'
   return (
+    <>
     <Routes>
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="/cookies" element={<Cookies />} />
       <Route path="/login" element={user ? <Navigate to={landing} replace /> : <Login />} />
       <Route path="/register" element={user ? <Navigate to={landing} replace /> : <Register />} />
       <Route element={<Protected><Layout /></Protected>}>
@@ -60,5 +67,8 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    <Tutorial />
+    <CookieNotice />
+    </>
   )
 }

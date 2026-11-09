@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { ROLE_LABELS } from '../lib/api'
+import FooterLinks from './FooterLinks'
 
 function initials(name = '') {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?'
@@ -72,7 +73,8 @@ export default function Layout() {
         </main>
       </div>
       <footer className="footer">
-        LibroLink · Mindoro State University – Bongabong Campus · ITC 311 project
+        <FooterLinks />
+        <p>LibroLink · Mindoro State University – Bongabong Campus · ITC 311 project</p>
       </footer>
     </div>
   )

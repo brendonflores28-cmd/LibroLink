@@ -364,3 +364,26 @@ a.btn-small, a.btn-ghost { text-decoration: none; }
   .record-actions .btn, .record-actions .btn-ghost, .record-actions .btn-danger { flex: 1 1 140px; }
   .modal { width: calc(100vw - 24px); max-height: 92vh; overflow-y: auto; }
 }
+
+/* ---- Tutorial, notice, legal pages ---- */
+.tour-body { font-size: 1.05rem; line-height: 1.6; margin: 0.5rem 0 1rem; }
+.tour-dots { display: flex; gap: 6px; justify-content: center; margin-bottom: 1rem; }
+.tour-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.tour-dots span.on { background: var(--navy); }
+.tour-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.tour-actions .spacer { flex: 1; }
+.cookie { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 40; background: var(--navy-dark); color: #eef2f8; border-radius: 12px; padding: 0.85rem 1rem; display: flex; gap: 1rem; align-items: center; justify-content: space-between; max-width: 760px; margin: 0 auto; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); font-size: 0.92rem; }
+.cookie p { margin: 0; }
+.cookie a { color: #ffd479; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; justify-content: center; margin-bottom: 0.4rem; }
+.footer-links a, .footer-links .linklike { color: #cfd8e6; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
+.footer p { margin: 0; }
+.auth-card .footer-links { margin-top: 1rem; font-size: 0.85rem; }
+.auth-card .footer-links a, .auth-card .footer-links .linklike { color: var(--ink-soft); }
+.legal-wrap { min-height: 100vh; display: flex; flex-direction: column; }
+.legal-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
+.legal { flex: 1; width: min(820px, 100%); margin: 0 auto; padding: 1.5rem 16px 3rem; line-height: 1.65; }
+.legal h2 { margin-top: 1.75rem; font-size: 1.2rem; }
+.legal-table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+.legal-table th, .legal-table td { border: 1px solid var(--line); padding: 0.5rem 0.7rem; text-align: left; vertical-align: top; }
+@media (max-width: 600px) { .cookie { flex-direction: column; align-items: stretch; } }
