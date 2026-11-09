@@ -7,6 +7,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 API_KEY = os.getenv("API_KEY", "")
+if os.getenv("APP_ENV") == "production" and API_KEY in ("", "change-me"):
+    raise RuntimeError("Set a strong API_KEY before running the NLP service in production.")
 STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "./storage")).resolve()
 EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 CHUNK_WORDS = int(os.getenv("CHUNK_WORDS", "300"))

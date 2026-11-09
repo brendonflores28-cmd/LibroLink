@@ -26,3 +26,7 @@ Test accounts (password `password`): `manager@manager.com` (manager), `librarian
 | Librarian | /records | create/edit/delete any record, upload PDF, review holds |
 | Faculty | /my-records | own records, request access holds |
 | Student | /search | search, read, cite, ask PDF, own records |
+
+## Deploy
+
+See [DEPLOY.md](DEPLOY.md) (Docker Compose, secrets, TLS, backups). Password rule for new accounts: 8+ characters with upper case, lower case and a number.

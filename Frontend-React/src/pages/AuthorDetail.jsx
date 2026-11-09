@@ -21,7 +21,7 @@ export default function AuthorDetail() {
     <div className="narrow">
       <p><Link className="btn-link small" to="/authors">← All authors</Link></p>
       <h1>{author.attributes.name}</h1>
-      <p className="muted">{author.attributes.email}</p>
+      <p className="muted">Member since {new Date(author.attributes.createdAt).toLocaleDateString()}</p>
       <h2>Records ({records.length})</h2>
       {records.length === 0 && <p className="empty">This author has no records yet.</p>}
       <ul className="latest">

@@ -33,7 +33,7 @@ export default function Register() {
         <form className="form" onSubmit={submit}>
           <label>Full name<input name="name" value={form.name} onChange={set('name')} required /><FieldError error={error} name="name" /></label>
           <label>E-mail<input type="email" name="email" value={form.email} onChange={set('email')} required /><FieldError error={error} name="email" /></label>
-          <label>Password<input type="password" name="password" value={form.password} onChange={set('password')} required minLength={8} /><FieldError error={error} name="password" /></label>
+          <label>Password<input type="password" name="password" value={form.password} onChange={set('password')} required minLength={8} /><span className="muted small">At least 8 characters with upper and lower case letters and a number.</span><FieldError error={error} name="password" /></label>
           <label>Confirm password<input type="password" name="password_confirmation" value={form.password_confirmation} onChange={set('password_confirmation')} required /></label>
           <button className="btn" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
         </form>
