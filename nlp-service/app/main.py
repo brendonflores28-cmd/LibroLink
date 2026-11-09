@@ -56,6 +56,12 @@ OVERVIEW = re.compile(
 )
 
 
+AUTHORSHIP = re.compile(
+    r"\b(authors?|written by|who (wrote|wrote this|made|authored|published)|researchers?|published (in|by|when)|journal|year published|affiliation|co-?authors?)\b",
+    re.I,
+)
+
+
 # ----- helpers -----
 
 def _index_text(record_id: int, title: str, abstract: str, pages: list[str]) -> dict:
@@ -161,6 +167,24 @@ def ask(record_id: int, body: AskIn) -> dict:
     overview = bool(OVERVIEW.search(body.question))
 
     record = store.get_record(record_id)
+    if AUTHORSHIP.search(body.question):
+        # Authors, journal and year are on the first page, which similarity search rarely ranks for these questions.
+        pages = store.get_pages(record_id)
+        first = re.sub(r"\s+", " ", pages[0]).strip()[:1800] if pages else ""
+        if first:
+            front = [{"page": 1, "text": first, "score": 1.0}]
+            sources = [{"page": 1, "text": first[:500], "score": 1.0}]
+            written = llm.answer(body.question, front, history)
+            listed = re.search(r"Authors?:\s*([^()]+?)\s*\(([^)]+)\)", (record or {}).get("abstract", ""))
+            if written is None and listed:
+                answer = f"Author(s): {listed.group(1)}. Published in {listed.group(2)}."
+                return {"answer": answer, "sources": sources, "answered_by_llm": False, "found": True}
+            if written is None:
+                answer = "The author details are on the first page of the paper (p. 1):\n- “" + first[:600].rsplit(" ", 1)[0] + "…”"
+                return {"answer": answer, "sources": sources, "answered_by_llm": False, "found": True}
+            found = written.strip() != llm.NOT_FOUND
+            return {"answer": written, "sources": sources if found else [], "answered_by_llm": True, "found": found}
+
     if record and (overview or not passages):
         # Broad questions ("what is this about?") are answered from the title and abstract.
         head = {"page": 1, "text": f"Title: {record['title']}. Abstract: {record['abstract']}"[:1500], "score": 1.0}
