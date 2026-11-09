@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { toast } from '../lib/notify'
 import { api, qs } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import ErrorBox from '../components/ErrorBox'
@@ -27,6 +28,7 @@ export default function Holds() {
     setError(null)
     try {
       await api('PATCH', `/holds/${id}`, { status: next })
+      toast(`Hold request ${next}`)
       load()
     } catch (e) {
       setError(e)

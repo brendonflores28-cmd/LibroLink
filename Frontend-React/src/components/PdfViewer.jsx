@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { ChevronLeft, ChevronRight, Lock, Maximize2, MessageCircle, ZoomIn, ZoomOut } from 'lucide-react'
 import { fetchBytes } from '../lib/api'
 import ErrorBox from './ErrorBox'
 
@@ -11,11 +12,12 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
  * download button and a watermark carrying the viewer's name. Parents can
  * call ref.goTo(page) to jump to a page cited by the assistant (FR-10).
  */
-const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName }, ref) {
+const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName, onAsk }, ref) {
   const canvasRef = useRef(null)
   const stageRef = useRef(null)
   const [pdf, setPdf] = useState(null)
   const [page, setPage] = useState(1)
+  const [jump, setJump] = useState('1')
   const [scale, setScale] = useState(1.2)
   const [error, setError] = useState(null)
   const renderTask = useRef(null)
@@ -76,6 +78,31 @@ const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName }, ref) {
     return () => { cancelled = true }
   }, [pdf, page, scale])
 
+  // After turning a page, start reading from the top of the new page.
+  useEffect(() => { stageRef.current?.scrollTo({ top: 0 }) }, [page])
+  useEffect(() => { setJump(String(page)) }, [page])
+
+  // Arrow keys, Page Up/Down turn pages (not while typing in a field).
+  useEffect(() => {
+    function onKey(e) {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next() }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const total = pdf?.numPages ?? 0
+  const prev = () => setPage((p) => Math.max(1, p - 1))
+  const next = () => setPage((p) => (total ? Math.min(total, p + 1) : p))
+  const go = (e) => {
+    e.preventDefault()
+    const n = parseInt(jump, 10)
+    if (n >= 1 && n <= total) setPage(n)
+    else setJump(String(page))
+  }
+
   if (error) return <ErrorBox error={error} />
 
   const stamp = `Viewed by ${viewerName} · MinSU · ${new Date().toLocaleDateString()}`
@@ -83,16 +110,14 @@ const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName }, ref) {
   return (
     <div className="viewer">
       <div className="viewer-bar">
-        <button className="btn-ghost" disabled={!pdf || page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page">‹</button>
-        <span>Page {page} of {pdf?.numPages ?? '…'}</span>
-        <button className="btn-ghost" disabled={!pdf || page >= pdf.numPages} onClick={() => setPage(page + 1)} aria-label="Next page">›</button>
+        <span>Page <strong>{page}</strong> of {pdf?.numPages ?? '…'}</span>
         <span className="sep" />
-        <button className="btn-ghost" onClick={() => setScale((s) => Math.max(0.6, s - 0.2))} aria-label="Zoom out">−</button>
+        <button className="btn-ghost" onClick={() => setScale((s) => Math.max(0.4, s - 0.2))} aria-label="Zoom out"><ZoomOut size={16} /></button>
         <span>{Math.round(scale * 100)}%</span>
-        <button className="btn-ghost" onClick={() => setScale((s) => Math.min(3, s + 0.2))} aria-label="Zoom in">+</button>
-        <button className="btn-ghost" onClick={fitWidth} aria-label="Fit to width">Fit</button>
+        <button className="btn-ghost" onClick={() => setScale((s) => Math.min(3, s + 0.2))} aria-label="Zoom in"><ZoomIn size={16} /></button>
+        <button className="btn-ghost" onClick={fitWidth} aria-label="Fit to width"><Maximize2 size={15} /> Fit</button>
         <span className="sep" />
-        <span className="muted">Download disabled</span>
+        <span className="muted"><Lock size={13} style={{ verticalAlign: '-2px' }} /> Download disabled</span>
       </div>
       <div className="viewer-stage" ref={stageRef} onContextMenu={(e) => e.preventDefault()}>
         {!pdf && <p className="muted pad">Loading the full copy…</p>}
@@ -105,6 +130,16 @@ const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName }, ref) {
           )}
         </div>
       </div>
+      <nav className="viewer-nav" aria-label="Page navigation">
+        <button className="btn-ghost" disabled={!pdf || page <= 1} onClick={prev}><ChevronLeft size={18} /><span className="t">Previous</span></button>
+        <form className="jump" onSubmit={go}>
+          <label className="sr-only" htmlFor="jump">Go to page</label>
+          <input id="jump" inputMode="numeric" value={jump} onChange={(e) => setJump(e.target.value.replace(/\D/g, ''))} onFocus={(e) => e.target.select()} />
+          <span>/ {total || '…'}</span>
+        </form>
+        <button className="btn" disabled={!pdf || page >= total} onClick={next}><span className="t">Next</span><ChevronRight size={18} /></button>
+        {onAsk && <button className="btn-ghost ask-btn" onClick={onAsk}><MessageCircle size={18} /><span className="t">Ask</span></button>}
+      </nav>
     </div>
   )
 })

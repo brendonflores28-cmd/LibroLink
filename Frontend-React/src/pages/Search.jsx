@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { Search as SearchIcon } from 'lucide-react'
 import { api, qs, STATUSES } from '../lib/api'
 import RecordCard from '../components/RecordCard'
 import CiteModal from '../components/CiteModal'
@@ -62,6 +63,7 @@ export default function Search() {
       )}
       <form className="searchbar" onSubmit={(e) => { e.preventDefault(); update({ q: input.trim() }) }}>
         <div className="searchbox">
+          <SearchIcon size={20} aria-hidden="true" />
           <input name="q" value={input} onChange={(e) => setInput(e.target.value)} placeholder="flood warning system for barangays" aria-label="Search a title, topic or research question" />
           <button className="btn">Smart Search</button>
         </div>

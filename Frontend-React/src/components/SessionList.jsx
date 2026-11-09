@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, qs } from '../lib/api'
+import { ask, toast } from '../lib/notify'
 import ErrorBox from './ErrorBox'
 import Pagination from './Pagination'
 
@@ -11,7 +12,6 @@ export default function SessionList({ all = false }) {
   const [page, setPage] = useState(1)
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
-  const [notice, setNotice] = useState('')
 
   const load = useCallback(() => {
     api('GET', '/sessions' + qs({ active: activeOnly ? 1 : '', page, perPage: 15 })).then(setResult).catch(setError)
@@ -21,10 +21,10 @@ export default function SessionList({ all = false }) {
 
   async function end(s) {
     const who = all ? ` for ${s.includes?.user?.name}` : ''
-    if (!window.confirm(`End this session${who}? That device is signed out at once.`)) return
+    if (!(await ask({ title: `End this session${who}?`, text: 'That device is signed out at once.', confirmText: 'End session', danger: true }))) return
     try {
       await api('DELETE', `/sessions/${s.id}`)
-      setNotice('Session ended.')
+      toast('Session ended')
       load()
     } catch (err) { setError(err) }
   }
@@ -32,7 +32,7 @@ export default function SessionList({ all = false }) {
   async function endOthers() {
     try {
       const r = await api('DELETE', '/sessions/others')
-      setNotice(r.message)
+      toast(r.message || 'Signed out of other devices')
       load()
     } catch (err) { setError(err) }
   }
@@ -44,7 +44,6 @@ export default function SessionList({ all = false }) {
         {!all && <button className="btn-ghost" onClick={endOthers}>Sign out of other devices</button>}
       </div>
       <ErrorBox error={error} />
-      {notice && <p className="notice">{notice}</p>}
       <div className="table-wrap">
         <table className="table">
           <thead>

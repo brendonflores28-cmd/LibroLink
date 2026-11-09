@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
+import { toast } from '../lib/notify'
 import { api, qs, recordBody, STATUSES } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import ErrorBox from '../components/ErrorBox'
@@ -48,6 +49,7 @@ export default function RecordForm() {
     try {
       const body = recordBody({ ...form, authorId: editing && !canAssign ? '' : form.authorId })
       const res = editing ? await api('PATCH', `/records/${id}`, body) : await api('POST', '/records', body)
+      toast(editing ? 'Record updated' : 'Record created')
       navigate(`/records/${res.data.id}`)
     } catch (err) {
       setError(err)

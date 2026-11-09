@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { FileText, Library, Lock, Search, UserCog, Users } from 'lucide-react'
 import { api, qs, ROLE_LABELS } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import StatusBadge from '../components/StatusBadge'
@@ -23,16 +24,17 @@ export default function Home() {
       </div>
       <form className="searchbar" onSubmit={(e) => { e.preventDefault(); navigate(`/search?q=${encodeURIComponent(q.trim())}`) }}>
         <div className="searchbox">
+          <Search size={20} aria-hidden="true" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a title, topic or research question" aria-label="Search" />
           <button className="btn">Smart Search</button>
         </div>
       </form>
       <div className="tiles">
-        <Link className="tile" to="/records"><strong>Records</strong><span>Browse, filter and sort every record.</span></Link>
-        <Link className="tile" to="/authors"><strong>Authors</strong><span>See who wrote what.</span></Link>
-        {can('record:own:create') && <Link className="tile" to="/my-records"><strong>{role === 'faculty' ? 'My Publications' : 'My Records'}</strong><span>Create and edit your own.</span></Link>}
-        {can('hold:request') && <Link className="tile" to="/holds"><strong>Access Holds</strong><span>Request or review holds.</span></Link>}
-        {role === 'manager' && <Link className="tile" to="/admin/users"><strong>Manage</strong><span>Users, audit trail, sessions.</span></Link>}
+        <Link className="tile" to="/records"><Library size={22} /><strong>Records</strong><span>Browse, filter and sort every record.</span></Link>
+        <Link className="tile" to="/authors"><Users size={22} /><strong>Authors</strong><span>See who wrote what.</span></Link>
+        {can('record:own:create') && <Link className="tile" to="/my-records"><FileText size={22} /><strong>{role === 'faculty' ? 'My Publications' : 'My Records'}</strong><span>Create and edit your own.</span></Link>}
+        {can('hold:request') && <Link className="tile" to="/holds"><Lock size={22} /><strong>Access Holds</strong><span>Request or review holds.</span></Link>}
+        {role === 'manager' && <Link className="tile" to="/admin/users"><UserCog size={22} /><strong>Manage</strong><span>Users, audit trail, sessions.</span></Link>}
       </div>
       <h2>Newest approved records</h2>
       <ul className="latest">

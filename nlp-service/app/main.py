@@ -176,8 +176,24 @@ def delete(record_id: int) -> dict:
 
 @app.post("/search", dependencies=[Depends(require_key)])
 def search(body: SearchIn) -> dict:
-    """Semantic search: cosine similarity between the query and every abstract."""
-    return {"results": store.search_records(embeddings.embed_one(body.query), body.k)}
+    """Hybrid search: meaning (cosine on the abstract) combined with exact words in title, abstract and full text.
+
+    relevance = 1 - (1 - semantic) * (1 - exact), so a paper that is close in meaning OR contains the
+    exact words scores high, and one that does both scores higher.
+    """
+    from . import lexical
+
+    semantic = {r["record_id"]: r["score"] for r in store.search_records(embeddings.embed_one(body.query), 500)}
+    exact = lexical.coverage(body.query)
+    results = []
+    for rid in set(semantic) | set(exact):
+        sem = min(1.0, max(0.0, (semantic.get(rid, 0.0) - 0.12) / 0.5))
+        lex = 0.95 * exact.get(rid, 0.0)
+        score = 1 - (1 - sem) * (1 - lex)
+        if score >= 0.2:
+            results.append({"record_id": rid, "score": round(score, 4), "semantic": round(sem, 4), "exact": round(lex, 4)})
+    results.sort(key=lambda r: -r["score"])
+    return {"results": results[: body.k]}
 
 
 @app.get("/records/{record_id}/related", dependencies=[Depends(require_key)])
@@ -200,7 +216,7 @@ def ask(record_id: int, body: AskIn) -> dict:
         query = f"{history[-1]['question']} {body.question}"
 
     hint = " ".join(extra for rx, extra in INTENTS if rx.search(body.question))
-    ranked = store.top_chunks(record_id, embeddings.embed_one(f"{query} {hint}".strip()), config.TOP_K + (3 if hint else 0))
+    ranked = store.top_chunks(record_id, embeddings.embed_one(query), config.TOP_K + (3 if hint else 0), f"{query} {hint}".strip())
     passages = [p for p in ranked if p["score"] >= config.MIN_SCORE]
     overview = bool(OVERVIEW.search(body.question))
 

@@ -65,6 +65,9 @@ def _from_blob(blob: bytes) -> np.ndarray:
 def _invalidate() -> None:
     global _record_cache
     _record_cache = None
+    from . import lexical
+
+    lexical.reset()
 
 
 # ----- writes -----
@@ -86,6 +89,7 @@ def save_pages(record_id: int, pages: list[str]) -> None:
             "INSERT INTO pages (record_id, page, text) VALUES (?, ?, ?)",
             [(record_id, i, text or "") for i, text in enumerate(pages, start=1)],
         )
+    _invalidate()
 
 
 def save_chunks(record_id: int, chunks: list[dict], vectors: np.ndarray) -> None:
@@ -173,11 +177,15 @@ def search_records(vector: np.ndarray, k: int, exclude: int | None = None) -> li
     return results[:k]
 
 
-def top_chunks(record_id: int, vector: np.ndarray, k: int) -> list[dict]:
-    """The k passages of one record closest to the question."""
+def top_chunks(record_id: int, vector: np.ndarray, k: int, query: str = "") -> list[dict]:
+    """The k passages of one record closest to the question (meaning plus exact words)."""
+    from . import lexical
+
     chunks, vectors = get_chunks(record_id)
     if not chunks:
         return []
     sims = vectors.dot(np.asarray(vector, dtype=np.float32))
+    if query:
+        sims = sims + np.array([0.3 * lexical.chunk_bonus(query, c["text"]) for c in chunks], dtype=np.float32)
     order = np.argsort(-sims)[:k]
     return [dict(chunks[i], score=round(float(sims[i]), 4)) for i in order]

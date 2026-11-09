@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api, setUnauthorizedHandler, tokenStore } from './api'
+import { toast } from './notify'
 
 const AuthContext = createContext(null)
 
@@ -48,18 +49,23 @@ export function AuthProvider({ children }) {
   async function login(email, password) {
     const res = await api('POST', '/auth/login', { email, password })
     tokenStore.set(res.data.access_token)
-    return loadMe()
+    const me = await loadMe()
+    toast(`Welcome back, ${me.name?.split(' ')[0] || 'there'}`)
+    return me
   }
 
   async function register(form) {
     const res = await api('POST', '/auth/register', form)
     tokenStore.set(res.data.access_token)
-    return loadMe()
+    const me = await loadMe()
+    toast('Your account is ready')
+    return me
   }
 
   async function logout() {
     try { await api('POST', '/auth/logout') } catch { /* token may already be invalid */ }
     clear()
+    toast('You have been signed out', 'info')
   }
 
   const can = (ability) => abilities.includes(ability)
