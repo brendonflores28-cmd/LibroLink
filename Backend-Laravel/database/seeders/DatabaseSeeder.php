@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use App\Models\Record;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -12,24 +11,26 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Creates one sample account per role and nothing else (no fake records).
+     * Safe to run more than once. Change or delete these accounts before a public deployment.
+     * The password comes from SAMPLE_ACCOUNT_PASSWORD in .env (default: "password").
      */
     public function run(): void
     {
-        // Create 10 fake users
-        $users = User::factory(10)->create();
+        $password = bcrypt(env('SAMPLE_ACCOUNT_PASSWORD', 'password'));
 
-        // Create 100 fake records and spread them across those 10 users
-        Record::factory(100)
-            ->recycle($users)
-            ->create();
+        $samples = [
+            ['manager@manager.com', 'The Manager', 'user', true],
+            ['librarian@test.com', 'Lena Librarian', 'librarian', false],
+            ['faculty@test.com', 'Frank Faculty', 'faculty', false],
+            ['juan@test.com', 'Juan', 'user', false],
+        ];
 
-        // A manager account used to test the manager abilities
-        User::create([
-            'email' => 'manager@manager.com',
-            'password' => bcrypt('password'),
-            'name' => 'The Manager',
-            'is_manager' => true,
-        ]);
+        foreach ($samples as [$email, $name, $role, $isManager]) {
+            User::updateOrCreate(
+                ['email' => $email],
+                ['name' => $name, 'password' => $password, 'role' => $role, 'is_manager' => $isManager],
+            );
+        }
     }
 }

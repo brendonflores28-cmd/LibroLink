@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { HOME_BY_ROLE, useAuth } from '../lib/auth'
 import FieldError from '../components/FieldError'
+import FooterLinks from '../components/FooterLinks'
 
 export default function Register() {
   const { register } = useAuth()
@@ -37,7 +38,9 @@ export default function Register() {
           <label>Confirm password<input type="password" name="password_confirmation" value={form.password_confirmation} onChange={set('password_confirmation')} required /></label>
           <button className="btn" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
         </form>
+        <p className="small muted">By creating an account you agree to the <Link to="/terms">Terms of Use</Link> and the <Link to="/privacy">Privacy Policy</Link>.</p>
         <p className="small">Already registered? <Link to="/login">Sign in</Link></p>
+        <FooterLinks />
       </div>
     </div>
   )
