@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { HOME_BY_ROLE, useAuth } from '../lib/auth'
 import FieldError from '../components/FieldError'
 import FooterLinks from '../components/FooterLinks'
+import Logo from '../components/Logo'
 
 export default function Register() {
   const { register } = useAuth()
@@ -29,8 +30,9 @@ export default function Register() {
   return (
     <div className="auth">
       <div className="auth-card">
-        <p className="brand-name dark">LibroLink</p>
-        <p className="muted">Create a student account.</p>
+        <Logo size={44} tag={false} />
+        <h1 className="auth-title">Create your account</h1>
+        <p className="muted">For students of Mindoro State University – Bongabong Campus.</p>
         <form className="form" onSubmit={submit}>
           <label>Full name<input name="name" value={form.name} onChange={set('name')} required /><FieldError error={error} name="name" /></label>
           <label>E-mail<input type="email" name="email" value={form.email} onChange={set('email')} required /><FieldError error={error} name="email" /></label>

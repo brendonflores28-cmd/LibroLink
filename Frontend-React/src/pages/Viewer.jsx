@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, FileText, MessageCircle, Quote } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import PdfViewer from '../components/PdfViewer'
@@ -15,6 +16,7 @@ export default function Viewer() {
   const [error, setError] = useState(null)
   const [citing, setCiting] = useState(false)
   const [related, setRelated] = useState([])
+  const [tab, setTab] = useState('pdf')
   const viewer = useRef(null)
 
   useEffect(() => {
@@ -28,14 +30,18 @@ export default function Viewer() {
 
   const a = record.attributes
   return (
-    <div className="viewer-page">
+    <div className="viewer-page" data-tab={tab}>
+      <div className="viewer-tabs" role="tablist" aria-label="Paper or questions">
+        <button role="tab" aria-selected={tab === 'pdf'} className={tab === 'pdf' ? 'on' : ''} onClick={() => setTab('pdf')}><FileText size={16} /> Paper</button>
+        <button role="tab" aria-selected={tab === 'ask'} className={tab === 'ask' ? 'on' : ''} onClick={() => setTab('ask')}><MessageCircle size={16} /> Ask the paper</button>
+      </div>
       <section className="viewer-col">
         <header className="viewer-head">
           <div>
-            <Link to={`/records/${id}`} className="btn-link small">← Record details</Link>
+            <Link to={`/records/${id}`} className="btn-link small"><ArrowLeft size={14} /> Record details</Link>
             <h1>{a.title}</h1>
           </div>
-          <button className="btn" onClick={() => setCiting(true)}>Cite</button>
+          <button className="btn-ghost" onClick={() => setCiting(true)}><Quote size={16} /> Cite</button>
         </header>
         <details className="about-paper">
           <summary>About this paper and related records</summary>
@@ -50,9 +56,9 @@ export default function Viewer() {
             )}
           </div>
         </details>
-        <PdfViewer key={id} ref={viewer} recordId={id} viewerName={user.name} />
+        <PdfViewer key={id} ref={viewer} recordId={id} viewerName={user.name} onAsk={() => setTab('ask')} />
       </section>
-      <ChatPanel key={`chat-${id}`} recordId={id} indexStatus={a.indexStatus} onPage={(p) => viewer.current?.goTo(p)} />
+      <ChatPanel key={`chat-${id}`} recordId={id} indexStatus={a.indexStatus} onPage={(p) => { setTab('pdf'); setTimeout(() => viewer.current?.goTo(p), 0) }} />
       {citing && <CiteModal record={record} onClose={() => setCiting(false)} />}
     </div>
   )

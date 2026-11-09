@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { HOME_BY_ROLE, useAuth } from '../lib/auth'
 import ErrorBox from '../components/ErrorBox'
 import FooterLinks from '../components/FooterLinks'
+import Logo from '../components/Logo'
 
 export default function Login() {
   const { login } = useAuth()
@@ -29,7 +30,8 @@ export default function Login() {
   return (
     <div className="auth">
       <div className="auth-card">
-        <p className="brand-name dark">LibroLink</p>
+        <Logo size={44} tag={false} />
+        <h1 className="auth-title">Sign in</h1>
         <p className="muted">Research Knowledge Hub of Mindoro State University – Bongabong Campus</p>
         <form className="form" onSubmit={submit}>
           <ErrorBox error={error} />

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import FooterLinks from '../components/FooterLinks'
+import Logo from '../components/Logo'
 
 const UPDATED = '10 November 2026'
 
@@ -9,7 +10,7 @@ function Shell({ title, children }) {
   return (
     <div className="legal-wrap">
       <header className="legal-top">
-        <Link to={user ? '/' : '/login'} className="brand-name dark">LibroLink</Link>
+        <Link to={user ? '/' : '/login'} aria-label="LibroLink home"><Logo size={34} tag={false} /></Link>
         <Link to={user ? '/' : '/login'} className="btn-link small">← Back to LibroLink</Link>
       </header>
       <main className="legal">

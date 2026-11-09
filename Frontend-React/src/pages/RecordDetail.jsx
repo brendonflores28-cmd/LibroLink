@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, MAX_PDF_MB, qs, upload } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { BookOpen, Lock, Pencil, Quote, Trash2 } from 'lucide-react'
+import { ask, toast } from '../lib/notify'
 import CiteModal from '../components/CiteModal'
 import ErrorBox from '../components/ErrorBox'
 import FieldError from '../components/FieldError'
@@ -16,7 +18,6 @@ export default function RecordDetail() {
   const [record, setRecord] = useState(null)
   const [related, setRelated] = useState([])
   const [error, setError] = useState(null)
-  const [notice, setNotice] = useState('')
   const [citing, setCiting] = useState(false)
   const [holding, setHolding] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -35,9 +36,10 @@ export default function RecordDetail() {
   }, [id, load])
 
   async function remove() {
-    if (!window.confirm('Delete this record? This cannot be undone.')) return
+    if (!(await ask({ title: 'Delete this record?', text: 'The record and its PDF are removed. This cannot be undone.', confirmText: 'Delete record', danger: true }))) return
     try {
       await api('DELETE', `/records/${id}`)
+      toast('Record deleted')
       navigate('/records')
     } catch (e) {
       setError(e)
@@ -60,7 +62,7 @@ export default function RecordDetail() {
     try {
       setProgress(0)
       await upload(`/records/${id}/file`, form, setProgress)
-      setNotice('PDF uploaded and indexed.')
+      toast('PDF uploaded and indexed')
       fileRef.current.value = ''
       load()
     } catch (err) {
@@ -87,15 +89,14 @@ export default function RecordDetail() {
         </p>
       </header>
       <ErrorBox error={error} />
-      {notice && <p className="notice success">{notice}</p>}
       {a.status === 'H' && <p className="notice">This record is on hold. Only the abstract and citation are shown.</p>}
 
       <div className="record-actions">
-        {readable && <Link className="btn" to={`/records/${id}/view`}>Open PDF and ask</Link>}
-        <button className="btn-ghost" onClick={() => setCiting(true)}>Cite</button>
-        {canEditRecord(record) && <Link className="btn-ghost" to={`/records/${id}/edit`}>Edit</Link>}
-        {canRequestHold(record) && <button className="btn-ghost" onClick={() => setHolding(true)}>Request access hold</button>}
-        {canDeleteRecord(record) && <button className="btn-danger" onClick={remove}>Delete</button>}
+        {readable && <Link className="btn" to={`/records/${id}/view`}><BookOpen size={17} /> Open PDF and ask</Link>}
+        <button className="btn-ghost" onClick={() => setCiting(true)}><Quote size={16} /> Cite</button>
+        {canEditRecord(record) && <Link className="btn-ghost" to={`/records/${id}/edit`}><Pencil size={16} /> Edit</Link>}
+        {canRequestHold(record) && <button className="btn-ghost" onClick={() => setHolding(true)}><Lock size={16} /> Request access hold</button>}
+        {canDeleteRecord(record) && <button className="btn-danger" onClick={remove}><Trash2 size={16} /> Delete</button>}
       </div>
 
       <div className="record-grid">
@@ -138,7 +139,7 @@ export default function RecordDetail() {
       </div>
 
       {citing && <CiteModal record={record} onClose={() => setCiting(false)} />}
-      {holding && <HoldModal recordId={id} onClose={() => setHolding(false)} onDone={() => { setHolding(false); setNotice('Hold request sent.') }} />}
+      {holding && <HoldModal recordId={id} onClose={() => setHolding(false)} onDone={() => { setHolding(false); toast('Hold request sent') }} />}
     </div>
   )
 }
