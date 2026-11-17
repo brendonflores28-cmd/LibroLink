@@ -157,7 +157,7 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
             <p className="bubble bubble-user">{m.question}</p>
             {m.id && !m.pending && (
               <div className="msg-actions msg-actions-user">
-                <button type="button" className="icon-btn" onClick={() => startEdit(m)} title="Edit this question and ask again" aria-label="Edit question"><Pencil size={14} /></button>
+                <button type="button" className="msg-btn" onClick={() => startEdit(m)} title="Edit this question and ask again" aria-label="Edit question"><Pencil size={14} /></button>
               </div>
             )}
             {m.pending
@@ -178,9 +178,9 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
               )}
             {m.id && !m.pending && (
               <div className="msg-actions">
-                <button type="button" className="icon-btn" onClick={() => copy(m)} title="Copy answer" aria-label="Copy answer">{copiedId === m.id ? <Check size={14} /> : <Copy size={14} />}</button>
-                <button type="button" className="icon-btn" onClick={() => rewind(m)} title="Rewind to here: remove everything after this answer" aria-label="Rewind to here" disabled={i === messages.length - 1}><RotateCcw size={14} /></button>
-                <button type="button" className="icon-btn" onClick={() => deleteTurn(m)} title="Delete this question and answer" aria-label="Delete this message"><Trash2 size={14} /></button>
+                <button type="button" className="msg-btn" onClick={() => copy(m)} title="Copy answer" aria-label="Copy answer">{copiedId === m.id ? <Check size={14} /> : <Copy size={14} />}</button>
+                <button type="button" className="msg-btn" onClick={() => rewind(m)} title="Rewind to here: remove everything after this answer" aria-label="Rewind to here" disabled={i === messages.length - 1}><RotateCcw size={14} /></button>
+                <button type="button" className="msg-btn" onClick={() => deleteTurn(m)} title="Delete this question and answer" aria-label="Delete this message"><Trash2 size={14} /></button>
               </div>
             )}
           </div>
