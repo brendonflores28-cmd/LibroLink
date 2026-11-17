@@ -38,7 +38,8 @@ class StoreRecordRequest extends BaseRecordRequest
             'data.attributes' => 'required|array',
             'data.attributes.title' => 'required|string',
             'data.attributes.abstract' => 'required|string',
-            'data.attributes.status' => 'required|string|in:A,C,H,X',
+            // Optional: staff may set it; for faculty it is ignored and the record is published (A)
+            'data.attributes.status' => 'sometimes|string|in:A,C,H,X',
             // Default: the author must be the logged-in user
             $userIdAttr => $user ? $userRule . '|size:' . $user->id : $userRule,
         ];
@@ -79,7 +80,7 @@ class StoreRecordRequest extends BaseRecordRequest
                 'example' => 'This study applies machine learning to predict crop yield.',
             ],
             'data.attributes.status' => [
-                'description' => 'The status: A, C, H or X.',
+                'description' => 'Librarians and managers only (A, C, H or X). Ignored for other users: their records are published (A).',
                 'example' => 'A',
             ],
         ];

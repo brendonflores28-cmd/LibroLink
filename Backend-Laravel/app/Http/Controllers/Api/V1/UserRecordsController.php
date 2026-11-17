@@ -37,7 +37,7 @@ class UserRecordsController extends APIController
         if ($this->isAble('store', Record::class)) {
             // ['user' => 'user_id'] turns the id taken from the URL into the user_id column
             return new RecordResource(
-                Record::create($request->mappedAttributes(['user' => 'user_id']))
+                Record::create($request->mappedAttributes(['user' => 'user_id']) + ['status' => Record::PUBLISHED])
             );
         }
 

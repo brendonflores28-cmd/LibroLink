@@ -69,7 +69,7 @@ class RecordController extends APIController
     {
         // Ask RecordPolicy::store() (checks the ability stored in the token)
         if ($this->isAble('store', Record::class)) {
-            $record = Record::create($request->mappedAttributes());
+            $record = Record::create($request->mappedAttributes() + ['status' => Record::PUBLISHED]);
             IndexRecord::dispatch($record->id);
             ActivityLogger::log('create_record', $record);
 

@@ -19,6 +19,12 @@ use App\Permissions\V1\Abilities;
 #[Fillable(['title', 'abstract', 'summary', 'status', 'user_id', 'file_path', 'index_status'])]
 class Record extends Model
 {
+    /** Status of a published (visible) record. New records get it unless staff choose another. */
+    public const PUBLISHED = 'A';
+
+    /** Status while an approved access hold runs. */
+    public const ON_HOLD = 'H';
+
     // Gives the model access to factories (used by seeders and tests).
     use HasFactory;
 
@@ -58,7 +64,7 @@ class Record extends Model
             return false;
         }
 
-        if ($this->status !== 'H') {
+        if ($this->status !== self::ON_HOLD) {
             return true;
         }
 
