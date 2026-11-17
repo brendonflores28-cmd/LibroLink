@@ -297,10 +297,13 @@ test.describe('chat controls (student)', () => {
     const page = await open(browser, 'student', `/records/${recordId}/view`)
     const box = page.getByLabel('Your question')
     const send = page.getByRole('button', { name: /^(Ask|Resend)$/ })
-    page.on('dialog', (d) => d.accept())
+    const confirmSwal = () => page.locator('.swal2-confirm').click()
     // start from an empty chat (the history loads after the page, so wait for it)
     await page.waitForLoadState('networkidle')
-    if (await page.getByRole('button', { name: 'Clear chat' }).count()) await page.getByRole('button', { name: 'Clear chat' }).click()
+    if (await page.getByRole('button', { name: 'Clear chat' }).count()) {
+      await page.getByRole('button', { name: 'Clear chat' }).click()
+      await confirmSwal()
+    }
     await expect(page.locator('.turn')).toHaveCount(0)
 
     const questions = ['What sampling method was used?', 'How many respondents took part?', 'What was the SMS delivery rate?']
@@ -314,10 +317,12 @@ test.describe('chat controls (student)', () => {
 
     // rewind to the first answer: the two later turns go away
     await page.getByRole('button', { name: 'Rewind to here' }).first().click()
+    await confirmSwal()
     await expect(page.locator('.turn')).toHaveCount(1)
 
     // delete this single turn
     await page.getByRole('button', { name: 'Delete this message' }).first().click()
+    await confirmSwal()
     await expect(page.locator('.turn')).toHaveCount(0)
 
     // edit: the question goes back into the box and the old turn is replaced
@@ -334,6 +339,7 @@ test.describe('chat controls (student)', () => {
     // clear the whole conversation, and it stays cleared after a reload
     await expect(page.getByRole('button', { name: 'Copy answer' })).toHaveCount(1, { timeout: 90_000 })
     await page.getByRole('button', { name: 'Clear chat' }).click()
+    await confirmSwal()
     await expect(page.locator('.turn')).toHaveCount(0)
     await page.reload()
     await expect(page.locator('.turn')).toHaveCount(0)
