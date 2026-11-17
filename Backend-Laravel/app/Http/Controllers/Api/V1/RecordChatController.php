@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\Api\V1\AskRecordRequest;
 use App\Http\Resources\V1\ChatMessageResource;
+use App\Models\ChatMessage;
 use App\Models\ChatSession;
 use App\Models\Record;
 use App\Services\ActivityLogger;
@@ -138,5 +139,57 @@ class RecordChatController extends APIController
                 'total' => $sessions->total(),
             ],
         ]);
+    }
+
+    /**
+     * Delete a conversation
+     *
+     * Removes the current user's whole conversation on this paper.
+     *
+     * @urlParam record integer required Example: 1
+     */
+    public function clear(Request $request, Record $record): JsonResponse
+    {
+        $this->authorize('view', $record);
+
+        ChatSession::where('user_id', $request->user()->id)->where('record_id', $record->id)->get()
+            ->each(function (ChatSession $s) {
+                $s->messages()->delete();
+                $s->delete();
+            });
+
+        return $this->ok('Conversation deleted', []);
+    }
+
+    /**
+     * Delete or rewind messages
+     *
+     * Without a mode, deletes this one question and answer. `mode=from` deletes it and every later
+     * message (used when editing a question). `mode=after` keeps it and deletes only the later ones
+     * (rewind to here). Only the owner of the conversation can do this.
+     *
+     * @urlParam record integer required Example: 1
+     * @urlParam message integer required Example: 5
+     * @queryParam mode string One of: only, from, after. Example: after
+     */
+    public function destroyMessage(Request $request, Record $record, ChatMessage $message): JsonResponse
+    {
+        $this->authorize('view', $record);
+
+        $session = $message->session;
+        abort_unless($session && (int) $session->user_id === (int) $request->user()->id && (int) $session->record_id === (int) $record->id, 404);
+
+        $mode = $request->query('mode', 'only');
+        abort_unless(in_array($mode, ['only', 'from', 'after'], true), 422, 'mode must be only, from or after');
+
+        $query = $session->messages()->reorder();
+        match ($mode) {
+            'only' => $query->where('id', $message->id),
+            'from' => $query->where('id', '>=', $message->id),
+            'after' => $query->where('id', '>', $message->id),
+        };
+        $deleted = $query->delete();
+
+        return $this->ok('Messages deleted', ['deleted' => $deleted]);
     }
 }
