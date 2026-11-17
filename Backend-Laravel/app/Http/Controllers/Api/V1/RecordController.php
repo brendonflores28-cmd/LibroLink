@@ -209,7 +209,7 @@ class RecordController extends APIController
     /**
      * Citations
      *
-     * The record cited in APA, MLA, ACM and IEEE style.
+     * The record cited in APA 7, MLA 9, IEEE, Chicago and Harvard style, using only text printed in its PDF.
      */
     public function citations(Record $record, CitationService $citations): JsonResponse
     {
