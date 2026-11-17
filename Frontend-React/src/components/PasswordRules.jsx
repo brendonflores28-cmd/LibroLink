@@ -7,6 +7,16 @@ export const PASSWORD_RULES = [
   { key: 'number', label: 'One number (0-9)', test: (p) => /\d/.test(p) },
 ]
 
+/** Strength label while typing: Weak (< 3 rules), Fair (3), Good (all 4), Strong (all 4 and 12+ characters or a symbol). */
+export function passwordStrength(p) {
+  if (!p) return { level: 0, label: '' }
+  const met = PASSWORD_RULES.filter((r) => r.test(p)).length
+  if (met < 3) return { level: 1, label: 'Weak' }
+  if (met === 3) return { level: 2, label: 'Fair' }
+  if (p.length >= 12 || /[^A-Za-z0-9]/.test(p)) return { level: 4, label: 'Strong' }
+  return { level: 3, label: 'Good' }
+}
+
 export const passwordOk = (p) => PASSWORD_RULES.every((r) => r.test(p || ''))
 
 /**
@@ -18,7 +28,15 @@ export default function PasswordRules({ password, match, onlyMatch = false }) {
   const typed = p.length > 0
   const matchRule = { key: 'match', label: 'Passwords match', test: () => match }
   const rules = onlyMatch ? [matchRule] : match === undefined ? PASSWORD_RULES : [...PASSWORD_RULES, matchRule]
+  const strength = passwordStrength(p)
   return (
+    <div className="pw-box">
+      {!onlyMatch && typed && (
+        <div className={`pw-meter pw-level-${strength.level}`} data-testid="pw-strength" data-level={strength.level} role="status" aria-live="polite">
+          <div className="pw-bars" aria-hidden="true">{[1, 2, 3, 4].map((n) => <span key={n} className={n <= strength.level ? 'on' : ''} />)}</div>
+          <span className="pw-label">Password strength: <strong>{strength.label}</strong></span>
+        </div>
+      )}
     <ul className="pw-rules" aria-label="Password requirements" data-testid="pw-rules">
       {rules.map((r) => {
         const ok = r.test(p)
@@ -32,5 +50,6 @@ export default function PasswordRules({ password, match, onlyMatch = false }) {
         )
       })}
     </ul>
+    </div>
   )
 }
