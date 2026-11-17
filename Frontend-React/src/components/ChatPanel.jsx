@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
-import { toast } from '../lib/notify'
+import { ask as confirmBox, toast } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import ErrorBox from './ErrorBox'
 
@@ -85,9 +85,15 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
   }
 
   // Delete this question and answer only.
-  const deleteTurn = (m) => remove(m, 'only', () => setMessages((all) => all.filter((x) => x.id !== m.id)))
+  const deleteTurn = async (m) => {
+    if (!(await confirmBox({ title: 'Delete this message?', text: 'The question and its answer will be removed.', confirmText: 'Delete', danger: true }))) return
+    remove(m, 'only', () => setMessages((all) => all.filter((x) => x.id !== m.id)))
+  }
   // Rewind to here: keep this answer, remove everything after it.
-  const rewind = (m) => remove(m, 'after', () => setMessages((all) => all.slice(0, all.findIndex((x) => x.id === m.id) + 1)))
+  const rewind = async (m) => {
+    if (!(await confirmBox({ title: 'Rewind to here?', text: 'Every message after this answer will be removed.', confirmText: 'Rewind', danger: true }))) return
+    remove(m, 'after', () => setMessages((all) => all.slice(0, all.findIndex((x) => x.id === m.id) + 1)))
+  }
 
   function startEdit(m) {
     setEditing(m)
@@ -113,7 +119,8 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
   }
 
   async function clearAll() {
-    if (!messages.length || !window.confirm('Delete this whole conversation? This cannot be undone.')) return
+    if (!messages.length) return
+    if (!(await confirmBox({ title: 'Delete this whole conversation?', text: 'This cannot be undone.', confirmText: 'Delete conversation', danger: true }))) return
     try {
       await api('DELETE', `/records/${recordId}/chat`)
       setMessages([])
