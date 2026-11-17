@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Check, Copy, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
+import { toast } from '../lib/notify'
 import { useAuth } from '../lib/auth'
 import ErrorBox from './ErrorBox'
 
@@ -13,13 +15,15 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [editing, setEditing] = useState(null)
+  const [copiedId, setCopiedId] = useState(null)
   const endRef = useRef(null)
 
   useEffect(() => {
     api('GET', `/records/${recordId}/chat`)
       .then((r) => {
         setSessionId(r.data.sessionId)
-        setMessages(r.data.messages.map((m) => m.attributes))
+        setMessages(r.data.messages.map((m) => ({ id: m.id, ...m.attributes })))
       })
       .catch(() => {})
   }, [recordId])
@@ -37,13 +41,87 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
       const r = await api('POST', `/records/${recordId}/ask`, { question: q, sessionId })
       setSessionId(r.data.sessionId)
       setQuestions(r.data.questions)
-      setMessages((m) => [...m.slice(0, -1), r.data.message.attributes])
+      setMessages((m) => [...m.slice(0, -1), { id: r.data.message.id, ...r.data.message.attributes }])
     } catch (e) {
       setError(e)
       setMessages((m) => m.slice(0, -1))
       setInput(q)
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function copy(m) {
+    const text = m.answer
+    try {
+      try {
+        await navigator.clipboard.writeText(text)
+      } catch {
+        const box = document.createElement('textarea')
+        box.value = text
+        box.style.position = 'fixed'
+        box.style.opacity = '0'
+        document.body.appendChild(box)
+        box.select()
+        const ok = document.execCommand('copy')
+        box.remove()
+        if (!ok) throw new Error('copy failed')
+      }
+      setCopiedId(m.id)
+      setTimeout(() => setCopiedId(null), 1500)
+    } catch {
+      toast('Could not copy. Select the text and copy it manually.', 'error')
+    }
+  }
+
+  async function remove(m, mode, after) {
+    setError(null)
+    try {
+      await api('DELETE', `/records/${recordId}/chat/messages/${m.id}?mode=${mode}`)
+      after()
+    } catch (e) {
+      setError(e)
+    }
+  }
+
+  // Delete this question and answer only.
+  const deleteTurn = (m) => remove(m, 'only', () => setMessages((all) => all.filter((x) => x.id !== m.id)))
+  // Rewind to here: keep this answer, remove everything after it.
+  const rewind = (m) => remove(m, 'after', () => setMessages((all) => all.slice(0, all.findIndex((x) => x.id === m.id) + 1)))
+
+  function startEdit(m) {
+    setEditing(m)
+    setInput(m.question)
+  }
+
+  async function submit(text) {
+    if (editing) {
+      const target = editing
+      const q = text.trim()
+      if (!q || busy) return
+      setEditing(null)
+      try {
+        await api('DELETE', `/records/${recordId}/chat/messages/${target.id}?mode=from`)
+      } catch (e) {
+        setError(e)
+        return
+      }
+      setMessages((all) => all.slice(0, all.findIndex((x) => x.id === target.id)))
+      return ask(q)
+    }
+    return ask(text)
+  }
+
+  async function clearAll() {
+    if (!messages.length || !window.confirm('Delete this whole conversation? This cannot be undone.')) return
+    try {
+      await api('DELETE', `/records/${recordId}/chat`)
+      setMessages([])
+      setSessionId(null)
+      setEditing(null)
+      setInput('')
+    } catch (e) {
+      setError(e)
     }
   }
 
@@ -55,6 +133,7 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
       <header className="chat-head">
         <h2>Ask about this paper</h2>
         <p className="muted">Answers come only from this PDF. Check the cited pages.</p>
+        {messages.length > 0 && <button type="button" className="btn-link chat-clear" onClick={clearAll} disabled={busy}><Trash2 size={14} /> Clear chat</button>}
       </header>
 
       {!ready && <p className="notice">This paper is still being processed. The assistant will be ready in a few minutes.</p>}
@@ -69,6 +148,11 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
         {messages.map((m, i) => (
           <div key={i} className="turn">
             <p className="bubble bubble-user">{m.question}</p>
+            {m.id && !m.pending && (
+              <div className="msg-actions msg-actions-user">
+                <button type="button" className="icon-btn" onClick={() => startEdit(m)} title="Edit this question and ask again" aria-label="Edit question"><Pencil size={14} /></button>
+              </div>
+            )}
             {m.pending
               ? <p className="bubble bubble-bot muted">Reading the paper…</p>
               : (
@@ -85,6 +169,13 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
                   )}
                 </div>
               )}
+            {m.id && !m.pending && (
+              <div className="msg-actions">
+                <button type="button" className="icon-btn" onClick={() => copy(m)} title="Copy answer" aria-label="Copy answer">{copiedId === m.id ? <Check size={14} /> : <Copy size={14} />}</button>
+                <button type="button" className="icon-btn" onClick={() => rewind(m)} title="Rewind to here: remove everything after this answer" aria-label="Rewind to here" disabled={i === messages.length - 1}><RotateCcw size={14} /></button>
+                <button type="button" className="icon-btn" onClick={() => deleteTurn(m)} title="Delete this question and answer" aria-label="Delete this message"><Trash2 size={14} /></button>
+              </div>
+            )}
           </div>
         ))}
         <div ref={endRef} />
@@ -92,7 +183,8 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
 
       <ErrorBox error={error} />
 
-      <form className="chat-input" onSubmit={(e) => { e.preventDefault(); ask(input) }}>
+      {editing && <p className="notice small" data-testid="editing-note">Editing your question. Sending it removes the old answer and everything after it. <button type="button" className="btn-link" onClick={() => { setEditing(null); setInput('') }}>Cancel</button></p>}
+      <form className="chat-input" onSubmit={(e) => { e.preventDefault(); submit(input) }}>
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -101,7 +193,7 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
           maxLength={1000}
           aria-label="Your question"
         />
-        <button className="btn" disabled={!ready || busy || !input.trim()}>Ask</button>
+        <button className="btn" disabled={!ready || busy || !input.trim()}>{editing ? 'Resend' : 'Ask'}</button>
       </form>
       {left !== null && <p className="muted small">{left} of {questions.limit} questions left today</p>}
     </aside>

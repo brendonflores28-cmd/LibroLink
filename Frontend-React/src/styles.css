@@ -415,3 +415,13 @@ ul.rank { list-style: none; padding: 0; }
 .result-snippet .page-chip { margin-left: 0.5rem; text-decoration: none; }
 .matched-in { margin: 0 0 0.5rem; }
 mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; }
+
+/* Chat message actions: copy, rewind, delete, edit */
+.msg-actions { display: flex; gap: 0.15rem; margin: -0.2rem 0 0.2rem 0.4rem; }
+.msg-actions-user { justify-content: flex-end; margin: -0.3rem 0.4rem 0 0; opacity: 0; transition: opacity 0.15s; }
+.turn:hover .msg-actions-user, .msg-actions-user:focus-within { opacity: 1; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; border: 0; background: transparent; color: var(--muted, #5b6b7b); cursor: pointer; }
+.icon-btn:hover:not(:disabled), .icon-btn:focus-visible { background: var(--panel, #eef1f6); color: var(--navy, #14325c); }
+.icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.chat-clear { margin-top: 0.3rem; font-size: 0.85rem; }
+@media (hover: none) { .msg-actions-user { opacity: 1; } }
