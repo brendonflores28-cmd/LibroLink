@@ -38,7 +38,7 @@ export default function Holds() {
   return (
     <div className="narrow">
       <h1>Access holds</h1>
-      <p className="muted">While a hold is approved, the record has status H and only its abstract and citation are shown. Request a hold from the record page.</p>
+      <p className="muted">While a hold is approved, the record is on hold and only its abstract and citation are shown. Request a hold from the record page.</p>
       <div className="toolbar">
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} aria-label="Status">
           <option value="">All holds</option>

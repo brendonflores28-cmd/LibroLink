@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Search as SearchIcon } from 'lucide-react'
 import { api, qs, STATUSES } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import RecordCard from '../components/RecordCard'
 import CiteModal from '../components/CiteModal'
 import ErrorBox from '../components/ErrorBox'
@@ -15,6 +16,8 @@ const EXAMPLES = [
 
 /** Smart search: results ranked by meaning (NLP service), keyword filter and popular keywords. */
 export default function Search() {
+  const { can } = useAuth()
+  const staff = can('record:update')
   const [params, setParams] = useSearchParams()
   const [input, setInput] = useState(params.get('q') || '')
   const [keywords, setKeywords] = useState([])
@@ -78,12 +81,14 @@ export default function Search() {
       <div className="search-body">
         <aside className="filters" aria-label="Filters">
           <h2>Filters</h2>
-          <label>Status
-            <select value={status} onChange={(e) => update({ status: e.target.value })}>
-              <option value="">All statuses</option>
-              {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{k} - {v}</option>)}
-            </select>
-          </label>
+          {staff && (
+            <label>Status
+              <select value={status} onChange={(e) => update({ status: e.target.value })}>
+                <option value="">All statuses</option>
+                {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+          )}
           <label>Keyword
             <input value={keyword} onChange={(e) => update({ keyword: e.target.value })} placeholder="e.g. flood" />
           </label>

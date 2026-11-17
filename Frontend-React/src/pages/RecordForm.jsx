@@ -13,6 +13,7 @@ export default function RecordForm() {
   const navigate = useNavigate()
   const { user, can, canEditRecord } = useAuth()
   const canAssign = can('record:create') || can('record:update')
+  const canSetStatus = can('record:update') // librarians and managers; faculty records are published automatically
   const [form, setForm] = useState({ title: '', abstract: '', status: 'C', authorId: String(user.id) })
   const [picking, setPicking] = useState(false)
   const [authorQuery, setAuthorQuery] = useState('')
@@ -47,7 +48,7 @@ export default function RecordForm() {
     setBusy(true)
     setError(null)
     try {
-      const body = recordBody({ ...form, authorId: editing && !canAssign ? '' : form.authorId })
+      const body = recordBody({ ...form, status: canSetStatus ? form.status : '', authorId: editing && !canAssign ? '' : form.authorId })
       const res = editing ? await api('PATCH', `/records/${id}`, body) : await api('POST', '/records', body)
       toast(editing ? 'Record updated' : 'Record created')
       navigate(`/records/${res.data.id}`)
@@ -73,12 +74,14 @@ export default function RecordForm() {
           <textarea name="abstract" rows={8} value={form.abstract} onChange={set('abstract')} />
           <FieldError error={error} name="abstract" />
         </label>
-        <label>Status
-          <select name="status" value={form.status} onChange={set('status')}>
-            {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{k} - {v}</option>)}
-          </select>
-          <FieldError error={error} name="status" />
-        </label>
+        {canSetStatus && (
+          <label>Status
+            <select name="status" value={form.status} onChange={set('status')}>
+              {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <FieldError error={error} name="status" />
+          </label>
+        )}
         {canAssign ? (
           <div className="author-pick">
             <label>Author
