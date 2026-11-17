@@ -10,3 +10,7 @@ desktop.ini
 Frontend-React/.vite/
 Frontend-React/dist/
 Backend-Laravel/storage/app/private/*
+
+e2e/.tmp/
+e2e/test-results/
+e2e/playwright-report/
