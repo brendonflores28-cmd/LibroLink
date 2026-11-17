@@ -34,6 +34,9 @@ class RecordResource extends JsonResource
                 'status' => $this->status,
                 'hasFullCopy' => $this->hasFullCopy(),
                 'indexStatus' => $this->index_status,
+                'pubYear' => $this->pub_year,
+                // Why a search result matched: {matchedIn, snippet, page, highlights}
+                'match' => $this->when(isset($this->match), fn () => $this->match),
                 'matchScore' => $this->when(isset($this->match_score), fn () => round($this->match_score, 4)),
                 'createdAt' => $this->created_at,
                 'updatedAt' => $this->updated_at,

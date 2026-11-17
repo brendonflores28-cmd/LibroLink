@@ -42,9 +42,11 @@ class IndexRecord implements ShouldQueue
 
         $disk = Storage::disk(config('librolink.records_disk'));
 
+        $authors = (string) $record->author?->name;
+
         $result = $record->file_path && $disk->exists($record->file_path)
-            ? $nlp->indexPdf($record->id, $disk->get($record->file_path), $record->title, $record->abstract)
-            : $nlp->indexAbstract($record->id, $record->title, $record->abstract);
+            ? $nlp->indexPdf($record->id, $disk->get($record->file_path), $record->title, $record->abstract, $authors)
+            : $nlp->indexAbstract($record->id, $record->title, $record->abstract, $authors);
 
         if ($result === null) {
             $record->forceFill(['index_status' => 'failed'])->save();

@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             ['manager@manager.com', 'The Manager', 'user', true],
             ['librarian@test.com', 'Lena Librarian', 'librarian', false],
             ['faculty@test.com', 'Frank Faculty', 'faculty', false],
+            ['student@test.com', 'Sam Student', 'user', false],
             ['juan@test.com', 'Juan', 'user', false],
         ];
 

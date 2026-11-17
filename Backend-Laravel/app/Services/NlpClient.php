@@ -57,18 +57,18 @@ class NlpClient
      * Extract text (with OCR for scanned pages), chunk, embed and index a PDF.
      * Returns {pages, chunks, ocrPages, keywords: [{word, weight}], summary}.
      */
-    public function indexPdf(int $recordId, string $pdfContents, string $title, string $abstract): ?array
+    public function indexPdf(int $recordId, string $pdfContents, string $title, string $abstract, string $authors = ''): ?array
     {
         return $this->call(fn () => $this->http()
             ->attach('file', $pdfContents, "record-{$recordId}.pdf")
-            ->post("/records/{$recordId}/index", ['title' => $title, 'abstract' => $abstract]));
+            ->post("/records/{$recordId}/index", ['title' => $title, 'abstract' => $abstract, 'authors' => $authors]));
     }
 
     /** Index only the title and abstract (records without a PDF yet). */
-    public function indexAbstract(int $recordId, string $title, string $abstract): ?array
+    public function indexAbstract(int $recordId, string $title, string $abstract, string $authors = ''): ?array
     {
         return $this->call(fn () => $this->http()
-            ->put("/records/{$recordId}/abstract", ['title' => $title, 'abstract' => $abstract]));
+            ->put("/records/{$recordId}/abstract", ['title' => $title, 'abstract' => $abstract, 'authors' => $authors]));
     }
 
     /** Extracted text, one string per page (for OCR correction, FR-03). */
@@ -88,10 +88,15 @@ class NlpClient
         $this->call(fn () => $this->http(10)->delete("/records/{$recordId}"));
     }
 
-    /** Semantic search. Returns [{record_id, score}] best first. */
-    public function search(string $query, int $limit = 50): ?array
+    /**
+     * Hybrid search (keywords + meaning). Returns best first:
+     * [{record_id, score, matched_in, snippet, page, highlights}].
+     */
+    public function search(string $query, int $limit = 50, ?int $snippets = null): ?array
     {
-        return $this->call(fn () => $this->http(30)->post('/search', ['query' => $query, 'k' => $limit]))['results'] ?? null;
+        $body = ['query' => $query, 'k' => $limit] + ($snippets === null ? [] : ['snippets' => $snippets]);
+
+        return $this->call(fn () => $this->http(30)->post('/search', $body))['results'] ?? null;
     }
 
     /** Records most similar to this one. Returns [{record_id, score}]. */
