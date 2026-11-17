@@ -36,6 +36,10 @@ final class Abilities
     public const ReplaceUser = 'user:replace';
     public const DeleteUser = 'user:delete';
 
+    // Settings: staff change global settings, any signed-in user saves their own
+    public const UpdateGlobalSetting = 'setting:update-global';
+    public const UpdateOwnSetting = 'setting:update-own';
+
     /**
      * Returns the list of abilities a user receives. The list is written into the
      * JWT at login, so the policies can read it without querying the database.
@@ -56,6 +60,8 @@ final class Abilities
                 self::ReviewHold,
                 self::ManageSessions,
                 self::ViewReports,
+                self::UpdateGlobalSetting,
+                self::UpdateOwnSetting,
             ];
         }
 
@@ -69,6 +75,8 @@ final class Abilities
                 self::UploadFile,
                 self::RequestHold,
                 self::ReviewHold,
+                self::UpdateGlobalSetting,
+                self::UpdateOwnSetting,
             ];
         }
 
@@ -79,6 +87,7 @@ final class Abilities
                 self::UpdateOwnRecord,
                 self::DeleteOwnRecord,
                 self::RequestHold,
+                self::UpdateOwnSetting,
             ];
         }
 
@@ -87,6 +96,7 @@ final class Abilities
             self::CreateOwnRecord,
             self::UpdateOwnRecord,
             self::DeleteOwnRecord,
+            self::UpdateOwnSetting,
         ];
     }
 }
