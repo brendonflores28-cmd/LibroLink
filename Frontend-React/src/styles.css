@@ -380,7 +380,7 @@ ul.rank { list-style: none; padding: 0; }
   h1 { font-size: 1.4rem; }
   .page { padding: 1.1rem 16px 2.5rem; }
   .logo-tag { display: none; }
-  .searchbar { grid-template-columns: 1fr; gap: 0.5rem; }
+  .searchbar { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .searchbox input { font-size: 1rem; }
   .result { grid-template-columns: 1fr; }
   .result-side { flex-direction: row; align-items: center; justify-content: space-between; }
