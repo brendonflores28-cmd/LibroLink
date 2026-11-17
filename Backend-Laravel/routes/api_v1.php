@@ -43,6 +43,8 @@ Route::middleware(['auth:api', 'active', 'session.track', 'throttle:api'])->grou
     // Ask the PDF
     Route::post('records/{record}/ask', [RecordChatController::class, 'ask'])->middleware('throttle:20,1')->name('records.ask');
     Route::get('records/{record}/chat', [RecordChatController::class, 'history'])->name('records.chat');
+    Route::delete('records/{record}/chat', [RecordChatController::class, 'clear'])->name('records.chat.clear');
+    Route::delete('records/{record}/chat/messages/{message}', [RecordChatController::class, 'destroyMessage'])->name('records.chat.message.destroy');
     Route::get('chats', [RecordChatController::class, 'sessions'])->name('chats.index');
 
     // Access holds

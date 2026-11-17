@@ -42,4 +42,31 @@ class AskPdfTest extends TestCase
             ->assertJsonPath('data.message.attributes.found', true)
             ->assertJsonPath('data.message.attributes.sources.0.page', 3);
     }
+
+    public function test_a_user_can_delete_rewind_and_clear_their_own_conversation(): void
+    {
+        Http::fake(['*' => Http::response(['answer' => 'ok', 'sources' => [], 'answered_by_llm' => true, 'found' => true])]);
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $record = Record::factory()->create(['user_id' => $user->id, 'status' => 'A', 'file_path' => 'records/x.pdf', 'index_status' => 'indexed']);
+        $login = fn (User $u) => ['Authorization' => 'Bearer '.$this->postJson('/api/v1/auth/login', ['email' => $u->email, 'password' => 'password'])->json('data.access_token')];
+        $h = $login($user);
+        $ids = [];
+        $sid = null;
+        foreach (['first one', 'second one', 'third one', 'fourth one'] as $q) {
+            $r = $this->postJson("/api/v1/records/{$record->id}/ask", ['question' => $q, 'sessionId' => $sid], $h);
+            $sid = $r->json('data.sessionId');
+            $ids[] = $r->json("data.message.id");
+        }
+        $base = "/api/v1/records/{$record->id}/chat";
+
+        $this->deleteJson("$base/messages/{$ids[1]}?mode=after", [], $h)->assertOk()->assertJsonPath('data.deleted', 2);
+        $this->assertCount(2, $this->getJson($base, $h)->json('data.messages'));
+        $this->deleteJson("$base/messages/{$ids[1]}?mode=from", [], $h)->assertOk()->assertJsonPath('data.deleted', 1);
+        $this->deleteJson("$base/messages/{$ids[0]}?mode=bad", [], $h)->assertStatus(422);
+        $this->deleteJson($base, [], $h)->assertOk();
+        $this->assertCount(0, $this->getJson($base, $h)->json('data.messages'));
+        // another user cannot touch it (checked last: the test client keeps the last signed-in user)
+        $this->deleteJson("$base/messages/{$ids[0]}", [], $login($other))->assertStatus(404);
+    }
 }
