@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\UploadRecordFileRequest;
 use App\Http\Resources\V1\RecordResource;
 use App\Jobs\IndexRecord;
 use App\Models\Record;
+use App\Models\Setting;
 use App\Services\ActivityLogger;
 use App\Services\NlpClient;
 use Illuminate\Http\JsonResponse;
@@ -84,6 +85,46 @@ class RecordFileController extends APIController
         return $disk->response($record->file_path, "record-{$record->id}.pdf", [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="record-'.$record->id.'.pdf"',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * Download the PDF
+     *
+     * Streams the full copy as a download (attachment) only when downloads are
+     * enabled globally (allowDownload) and the user may already open the full copy
+     * (the same on-hold check the viewer uses). Otherwise it returns 403.
+     *
+     * @urlParam record integer required Example: 1
+     */
+    public function download(Request $request, Record $record): StreamedResponse|JsonResponse
+    {
+        $this->authorize('view', $record);
+
+        if (! $record->hasFullCopy()) {
+            return $this->error('This record has no full copy yet.', 404);
+        }
+
+        if (! Setting::allowDownload()) {
+            return $this->error('Downloading full copies is currently disabled.', 403);
+        }
+
+        if (! $record->fullCopyVisibleTo($request->user())) {
+            return $this->error('The full copy of this record is on hold. Only the abstract and citation are available.', 403);
+        }
+
+        $disk = Storage::disk(config('librolink.records_disk'));
+
+        if (! $disk->exists($record->file_path)) {
+            return $this->error('The PDF file is missing from storage.', 404);
+        }
+
+        ActivityLogger::log('download_full_copy', $record);
+
+        return $disk->download($record->file_path, "record-{$record->id}.pdf", [
+            'Content-Type' => 'application/pdf',
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
         ]);
