@@ -292,6 +292,55 @@ test.describe('ask the PDF (student)', () => {
   })
 })
 
+test.describe('chat controls (student)', () => {
+  test('copy, edit, rewind, delete and clear the conversation', async ({ browser }) => {
+    const page = await open(browser, 'student', `/records/${recordId}/view`)
+    const box = page.getByLabel('Your question')
+    const send = page.getByRole('button', { name: /^(Ask|Resend)$/ })
+    page.on('dialog', (d) => d.accept())
+    // start from an empty chat (the history loads after the page, so wait for it)
+    await page.waitForLoadState('networkidle')
+    if (await page.getByRole('button', { name: 'Clear chat' }).count()) await page.getByRole('button', { name: 'Clear chat' }).click()
+    await expect(page.locator('.turn')).toHaveCount(0)
+
+    const questions = ['What sampling method was used?', 'How many respondents took part?', 'What was the SMS delivery rate?']
+    for (const [i, q] of questions.entries()) {
+      await box.fill(q)
+      await send.click()
+      await expect(page.getByRole('button', { name: 'Copy answer' })).toHaveCount(i + 1, { timeout: 90_000 })
+    }
+    await expect(page.locator('.turn')).toHaveCount(3)
+    await expect(page.getByRole('button', { name: 'Copy answer' }).first()).toBeVisible()
+
+    // rewind to the first answer: the two later turns go away
+    await page.getByRole('button', { name: 'Rewind to here' }).first().click()
+    await expect(page.locator('.turn')).toHaveCount(1)
+
+    // delete this single turn
+    await page.getByRole('button', { name: 'Delete this message' }).first().click()
+    await expect(page.locator('.turn')).toHaveCount(0)
+
+    // edit: the question goes back into the box and the old turn is replaced
+    await box.fill('What sampling method was used?')
+    await send.click()
+    await expect(page.getByRole('button', { name: 'Edit question' })).toHaveCount(1, { timeout: 90_000 })
+    await page.getByRole('button', { name: 'Edit question' }).click({ force: true })
+    await expect(box).toHaveValue('What sampling method was used?')
+    await box.fill('How many respondents took part?')
+    await page.getByRole('button', { name: 'Resend' }).click()
+    await expect(page.locator('.turn')).toHaveCount(1)
+    await expect(page.locator('.bubble-user').first()).toHaveText('How many respondents took part?', { timeout: 90_000 })
+
+    // clear the whole conversation, and it stays cleared after a reload
+    await expect(page.getByRole('button', { name: 'Copy answer' })).toHaveCount(1, { timeout: 90_000 })
+    await page.getByRole('button', { name: 'Clear chat' }).click()
+    await expect(page.locator('.turn')).toHaveCount(0)
+    await page.reload()
+    await expect(page.locator('.turn')).toHaveCount(0)
+    problems.push(...page.problems)
+  })
+})
+
 test.describe('access holds', () => {
   test('request, approve, faculty cannot change it, release', async ({ browser }) => {
     // faculty requests
