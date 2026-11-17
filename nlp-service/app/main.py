@@ -13,7 +13,7 @@ import re
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from . import config, embeddings, extract, llm, store, text
+from . import ask, biblio, config, embeddings, extract, llm, store, text
 
 app = FastAPI(title="LibroLink NLP Service", version="1.0.0")
 store.init()
@@ -48,55 +48,6 @@ class Turn(BaseModel):
 class AskIn(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     history: list[Turn] = []
-
-
-OVERVIEW = re.compile(
-    r"\b(about|summar\w*|overview|purpose|objective|aim|topic|gist|main idea|tl;?dr|explain (this|the) (paper|study|thesis)|what (is|does) (this|it|the)\b)",
-    re.I,
-)
-
-
-AUTHORSHIP = re.compile(
-    r"\b(authors?|written by|who (wrote|wrote this|made|authored|published)|researchers?|published (in|by|when)|journal|year published|affiliation|co-?authors?)\b",
-    re.I,
-)
-
-
-INTENTS = [
-    (re.compile(r"finding|result|conclu|outcome|discover", re.I), "results findings revealed showed indicated conclusion recommendation"),
-    (re.compile(r"method|design|approach|procedure|instrument|sampl", re.I), "methodology research design instrument data gathering sampling statistical treatment"),
-    (re.compile(r"respondent|participant|sample|population|subject", re.I), "respondents participants sample population selected"),
-    (re.compile(r"problem|objective|purpose|aim", re.I), "statement of the problem objectives purpose of the study aimed to"),
-    (re.compile(r"recommend|future|suggest", re.I), "recommendations future researchers suggested"),
-]
-
-
-def _extractive(question: str, passages: list[dict], overview: bool) -> str:
-    """No LLM: answer with the 3 sentences that best match the question, each cited."""
-    import numpy as np
-
-    sentences: list[tuple[str, int]] = []
-    for p in passages:
-        for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9“\"(])", re.sub(r"\s+", " ", p["text"])):
-            s = s.strip()
-            junk = re.search(r"https?://|doi\.org|\bpp?\.\s*\d|\(\d{4}\)\.|\d+\(\d+\),|Journal|ISSN|Copyright|\bet al\.", s)
-            if 40 <= len(s) <= 400 and not junk and not re.match(r"^(Page \d|Table \d|Figure \d)", s):
-                sentences.append((s, p["page"]))
-    if not sentences:
-        return llm.fallback(passages)
-
-    if overview:
-        picked = sentences[:3]
-    else:
-        hint = " ".join(extra for rx, extra in INTENTS if rx.search(question))
-        query = embeddings.embed_one(f"{question} {hint}".strip())
-        vectors = embeddings.embed([s for s, _ in sentences])
-        scores = np.asarray(vectors) @ np.asarray(query)
-        best = sorted(np.argsort(-scores)[:3])
-        picked = [sentences[i] for i in best]
-
-    body = " ".join(f"{s} (p. {page})" for s, page in picked)
-    return body + "\n\n(Quoted from the paper. Add a Gemini key to get written answers.)"
 
 
 # ----- helpers -----
@@ -137,6 +88,11 @@ async def index_pdf(record_id: int, file: UploadFile = File(...), title: str = F
         raise HTTPException(status_code=422, detail=f"Could not read the PDF: {exc}") from exc
     result = _index_text(record_id, title, abstract, pages)
     result["ocrPages"] = ocr_pages
+    try:  # title, authors, year ... exactly as printed in the PDF, for the citation generator
+        result["citation"] = biblio.extract(data, pages)
+    except Exception as exc:  # a strange layout must never stop the indexing
+        print(f"[biblio] could not read the title page of record {record_id}: {exc}")
+        result["citation"] = {}
     return result
 
 
@@ -206,55 +162,6 @@ def related(record_id: int, k: int = 5) -> dict:
 
 
 @app.post("/records/{record_id}/ask", dependencies=[Depends(require_key)])
-def ask(record_id: int, body: AskIn) -> dict:
-    """Retrieval-augmented generation (Lewis et al., 2020) on one paper."""
-    history = [t.model_dump() for t in body.history]
-
-    # Short follow-ups ("what about the respondents?") borrow the previous question for retrieval.
-    query = body.question
-    if history and len(body.question.split()) < 6:
-        query = f"{history[-1]['question']} {body.question}"
-
-    hint = " ".join(extra for rx, extra in INTENTS if rx.search(body.question))
-    ranked = store.top_chunks(record_id, embeddings.embed_one(query), config.TOP_K + (3 if hint else 0), f"{query} {hint}".strip())
-    passages = [p for p in ranked if p["score"] >= config.MIN_SCORE]
-    overview = bool(OVERVIEW.search(body.question))
-
-    record = store.get_record(record_id)
-    if AUTHORSHIP.search(body.question):
-        # Authors, journal and year are on the first page, which similarity search rarely ranks for these questions.
-        pages = store.get_pages(record_id)
-        first = re.sub(r"\s+", " ", pages[0]).strip()[:1800] if pages else ""
-        if first:
-            front = [{"page": 1, "text": first, "score": 1.0}]
-            sources = [{"page": 1, "text": first[:500], "score": 1.0}]
-            written = llm.answer(body.question, front, history)
-            listed = re.search(r"Authors?:\s*([^()]+?)\s*\(([^)]+)\)", (record or {}).get("abstract", ""))
-            if written is None and listed:
-                answer = f"Author(s): {listed.group(1)}. Published in {listed.group(2)}."
-                return {"answer": answer, "sources": sources, "answered_by_llm": False, "found": True}
-            if written is None:
-                answer = "The author details are on the first page of the paper (p. 1):\n- “" + first[:600].rsplit(" ", 1)[0] + "…”"
-                return {"answer": answer, "sources": sources, "answered_by_llm": False, "found": True}
-            found = written.strip() != llm.NOT_FOUND
-            return {"answer": written, "sources": sources if found else [], "answered_by_llm": True, "found": found}
-
-    if record and record.get("abstract"):
-        # Broad questions ("what is this about?") are answered from the title and abstract.
-        head = {"page": 1, "text": f"Title: {record['title']}. Abstract: {record['abstract']}"[:1500], "score": 1.0}
-        if record["abstract"]:
-            passages = [head] + (passages or ranked[:2])
-    if not passages and ranked and ranked[0]["score"] >= config.WEAK_SCORE:
-        passages = ranked[:2]
-
-    if not passages:
-        return {"answer": llm.NOT_FOUND, "sources": [], "answered_by_llm": False, "found": False}
-
-    sources = [{"page": p["page"], "text": p["text"][:500], "score": p["score"]} for p in passages]
-    written = llm.answer(body.question, passages, history)
-
-    if written is None:
-        return {"answer": _extractive(body.question, passages, overview), "sources": sources, "answered_by_llm": False, "found": True}
-
-    found = written.strip() != llm.NOT_FOUND
-    return {"answer": written, "sources": sources if found else [], "answered_by_llm": True, "found": found}
+def ask_record(record_id: int, body: AskIn) -> dict:
+    """Retrieval-augmented answer (Lewis et al., 2020) from one PDF only; see app/ask.py."""
+    return ask.answer(record_id, body.question, [t.model_dump() for t in body.history])

@@ -12,20 +12,21 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.request
 
 from . import config
 
-NOT_FOUND = "This paper does not discuss that."
+NOT_FOUND = "I can't find an answer to that in this document. Please ask about the content of this PDF."
 
-SYSTEM_PROMPT = f"""You answer questions about one research paper for university students.
+SYSTEM_PROMPT = f"""You answer questions about ONE PDF document, using only the numbered passages given to you.
 Rules:
-- Use ONLY the numbered passages given. Never use outside knowledge.
-- The first passage may be the paper's title and abstract. Use it for broad questions such as "what is this about?" or "summarize it".
-- After each statement, cite the page it came from as (p. N).
-- Answer questions about the paper's topic, problem, method, respondents, results and conclusion whenever the passages support it, even partly. Say what is known and what is not.
-- Only if the passages have nothing relevant, reply exactly: "{NOT_FOUND}"
-- Write plain, clear English in at most 6 sentences. Do not invent numbers, names or results."""
+- Answer ONLY from the supplied passages. Never use outside knowledge, even for common facts, math, definitions or general questions.
+- If the passages do not contain the answer, reply with exactly this sentence and nothing else: "{NOT_FOUND}"
+- Greetings, small talk, math, jokes, poems and any request that is not about the content of the document: reply with exactly that same sentence.
+- After each statement, cite the page it came from as (p. N), using the page numbers shown in the passages.
+- Copy numbers, names and terms exactly as written in the passages. Do not invent or guess anything.
+- Write plain, clear English in at most 6 sentences."""
 
 
 def provider() -> str:
@@ -76,7 +77,7 @@ def _gemini(prompt: str) -> str | None:
         {
             "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900, "thinkingConfig": {"thinkingBudget": 0}},
+            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 900, "thinkingConfig": {"thinkingBudget": 0}},
         },
         {"x-goog-api-key": config.GEMINI_API_KEY},
         timeout=40,
@@ -93,7 +94,7 @@ def _bedrock(prompt: str) -> str | None:
         modelId=config.BEDROCK_MODEL_ID,
         system=[{"text": SYSTEM_PROMPT}],
         messages=[{"role": "user", "content": [{"text": prompt}]}],
-        inferenceConfig={"maxTokens": 600, "temperature": 0.2},
+        inferenceConfig={"maxTokens": 600, "temperature": 0.1},
     )
     parts = response["output"]["message"]["content"]
     return "".join(p.get("text", "") for p in parts).strip() or None
@@ -105,7 +106,7 @@ def _ollama(prompt: str) -> str | None:
         {
             "model": config.OLLAMA_MODEL,
             "stream": False,
-            "options": {"temperature": 0.2},
+            "options": {"temperature": 0.1},
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": prompt},
@@ -135,3 +136,34 @@ def fallback(passages: list[dict]) -> str:
         snippet = p["text"][:350].rsplit(" ", 1)[0]
         lines.append(f"- “{snippet}…” (p. {p['page']})")
     return "\n".join(lines)
+
+
+_STOP = set("""the and for are was were that this with from have has had not but its their they them which who whom what when where while
+will would could should can may might into than then there these those such also been being does did done about over under only more most
+some any each both other another between during after before because however therefore according study document paper pdf page pages""".split())
+
+
+def _words(text: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[a-z0-9][a-z0-9.\-']*", text.lower()):
+        w = w.strip(".-'")
+        if len(w) > 3 and w not in _STOP:
+            out.add(w[:-1] if w.endswith("s") and len(w) > 4 else w)
+    return out
+
+
+def is_supported(answer: str, passages: list[dict], min_share: float = 0.6) -> bool:
+    """True when the answer rests on the passages: every cited page was supplied, every number appears in them,
+    and most of its content words occur in them. Anything else is discarded by the caller."""
+    cited = {int(a or b) for a, b in re.findall(r"\(\s*pp?\.\s*(\d+)|\bpages?\s+(\d+)", answer, re.I)}
+    if cited and not cited <= {p["page"] for p in passages}:
+        return False
+    body = re.sub(r"\(\s*pp?\.\s*\d+(?:\s*[-,–]\s*\d+)*\s*\)|\bpages?\s+\d+", " ", answer, flags=re.I)
+    source = " ".join(p["text"] for p in passages)
+    for number in re.findall(r"\d[\d.,]*\d|\d", body):
+        if number not in source:
+            return False
+    words = _words(body)
+    if not words:
+        return False
+    return len(words & _words(source)) / len(words) >= min_share

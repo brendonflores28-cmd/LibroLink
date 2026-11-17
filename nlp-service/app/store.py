@@ -178,14 +178,18 @@ def search_records(vector: np.ndarray, k: int, exclude: int | None = None) -> li
 
 
 def top_chunks(record_id: int, vector: np.ndarray, k: int, query: str = "") -> list[dict]:
-    """The k passages of one record closest to the question (meaning plus exact words)."""
+    """The k passages of one record closest to the question.
+
+    Each passage carries `cos` (meaning), `lex` (share of the question's words found in it, 0..1)
+    and `score` = cos + 0.3 * lex, the number the Ask-the-PDF threshold is applied to.
+    """
     from . import lexical
 
     chunks, vectors = get_chunks(record_id)
     if not chunks:
         return []
-    sims = vectors.dot(np.asarray(vector, dtype=np.float32))
-    if query:
-        sims = sims + np.array([0.3 * lexical.chunk_bonus(query, c["text"]) for c in chunks], dtype=np.float32)
+    cos = vectors.dot(np.asarray(vector, dtype=np.float32))
+    lex = np.array([lexical.chunk_bonus(query, c["text"]) if query else 0.0 for c in chunks], dtype=np.float32)
+    sims = cos + 0.3 * lex
     order = np.argsort(-sims)[:k]
-    return [dict(chunks[i], score=round(float(sims[i]), 4)) for i in order]
+    return [dict(chunks[i], score=round(float(sims[i]), 4), cos=round(float(cos[i]), 4), lex=round(float(lex[i]), 4)) for i in order]
