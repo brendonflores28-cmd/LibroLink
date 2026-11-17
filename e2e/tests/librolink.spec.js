@@ -347,6 +347,19 @@ test.describe('chat controls (student)', () => {
   })
 })
 
+test.describe('top bar', () => {
+  test('the menu button shows on phones only', async ({ browser }) => {
+    const page = await open(browser, 'student', '/search')
+    const burger = page.getByRole('button', { name: /Open menu/ })
+    for (const [width, visible] of [[1280, false], [1000, false], [375, true]]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/search')
+      if (visible) await expect(burger).toBeVisible()
+      else await expect(burger).toBeHidden()
+    }
+  })
+})
+
 test.describe('password checklist', () => {
   test('rules turn red or green as the password is typed', async ({ page }) => {
     await page.goto('/register')
