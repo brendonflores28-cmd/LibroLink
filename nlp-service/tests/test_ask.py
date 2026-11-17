@@ -41,16 +41,17 @@ def test_edge_cases(question, should_answer):
 def test_llm_answer_must_be_supported_by_the_passages(monkeypatch):
     monkeypatch.setattr(llm, "answer", lambda q, p, h: "Stratified random sampling was used (p. 3).")
     assert ask.answer(RECORD_ID, "What sampling method was used?", [])["found"] is True
-    # an answer from outside knowledge, or citing a page that was not supplied, is discarded
+    # an answer from outside knowledge is discarded; a page that was not supplied is removed from the citation
     monkeypatch.setattr(llm, "answer", lambda q, p, h: "Quota sampling was used, as in most surveys in Paris (p. 3).")
     assert ask.answer(RECORD_ID, "What sampling method was used?", []) ["answer"] == FIXED
     monkeypatch.setattr(llm, "answer", lambda q, p, h: "Stratified random sampling was used (p. 99).")
-    assert ask.answer(RECORD_ID, "What sampling method was used?", [])["answer"] == FIXED
+    reply = ask.answer(RECORD_ID, "What sampling method was used?", [])["answer"]
+    assert "p. 99" not in reply and "Stratified" in reply
     monkeypatch.setattr(llm, "answer", lambda q, p, h: FIXED)
     assert ask.answer(RECORD_ID, "What sampling method was used?", [])["found"] is False
 
 
 def test_prompt_restricts_the_model_to_the_passages():
     prompt = llm.SYSTEM_PROMPT
-    for phrase in ("ONLY from the supplied passages", "Never use outside knowledge", FIXED, "(p. N)"):
+    for phrase in ("ONLY source of facts", "Never add outside knowledge", FIXED, "(p. N)"):
         assert phrase in prompt

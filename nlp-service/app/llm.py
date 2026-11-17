@@ -13,20 +13,23 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+import urllib.error
 import urllib.request
 
 from . import config
 
 NOT_FOUND = "I can't find an answer to that in this document. Please ask about the content of this PDF."
 
-SYSTEM_PROMPT = f"""You answer questions about ONE PDF document, using only the numbered passages given to you.
-Rules:
-- Answer ONLY from the supplied passages. Never use outside knowledge, even for common facts, math, definitions or general questions.
-- If the passages do not contain the answer, reply with exactly this sentence and nothing else: "{NOT_FOUND}"
-- Greetings, small talk, math, jokes, poems and any request that is not about the content of the document: reply with exactly that same sentence.
-- After each statement, cite the page it came from as (p. N), using the page numbers shown in the passages.
-- Copy numbers, names and terms exactly as written in the passages. Do not invent or guess anything.
-- Write plain, clear English in at most 6 sentences."""
+SYSTEM_PROMPT = f"""You are a careful research assistant. You answer questions about ONE PDF document, and the numbered passages you are given are the ONLY source of facts.
+How to answer:
+- Understand what the user really asks, then answer it directly in your own clear words. Do not just copy sentences: explain, connect and summarize what the passages say.
+- You may reason over the passages: combine facts from several passages, compare them, and state what they imply (for example, describe a person's or the study's contribution from the findings, objectives and conclusions the passages give). Say "the document suggests" when you infer rather than quote.
+- Every fact must come from the passages. Never add outside knowledge, definitions, examples or opinions that the passages do not support. Copy numbers, names and terms exactly as written.
+- If the passages only partly answer, answer the part they support and say plainly what the document does not state.
+- If the passages contain nothing relevant, or the request is a greeting, small talk, math, a joke, a poem or any general-knowledge question not about this document, reply with exactly this sentence and nothing else: "{NOT_FOUND}"
+- After each statement cite its page as (p. N), using the page numbers shown in the passages.
+- Format: start with a one-sentence direct answer, then up to 5 short bullet points ("- ") if there is more to say. Plain text only, no bold or headings. Keep it under 160 words."""
 
 
 def provider() -> str:
@@ -70,20 +73,40 @@ def _post_json(url: str, body: dict, headers: dict, timeout: int = 60) -> dict:
         return json.loads(response.read().decode("utf-8"))
 
 
-def _gemini(prompt: str) -> str | None:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{config.GEMINI_MODEL}:generateContent"
+def _gemini_call(model: str, prompt: str) -> str | None:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     data = _post_json(
         url,
         {
             "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 900, "thinkingConfig": {"thinkingBudget": 0}},
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1000, "thinkingConfig": {"thinkingBudget": 0}},
         },
         {"x-goog-api-key": config.GEMINI_API_KEY},
         timeout=40,
     )
     parts = data["candidates"][0]["content"]["parts"]
     return "".join(p.get("text", "") for p in parts).strip() or None
+
+
+def _gemini(prompt: str) -> str | None:
+    """Try the main model, then the fallback models (a free-tier quota is per model). One short retry on 429/503."""
+    models = [config.GEMINI_MODEL] + [m for m in config.GEMINI_FALLBACK_MODELS if m != config.GEMINI_MODEL]
+    last: Exception | None = None
+    for model in models:
+        for attempt in range(2):
+            try:
+                return _gemini_call(model, prompt)
+            except urllib.error.HTTPError as exc:
+                last = exc
+                if exc.code in (429, 500, 503) and attempt == 0:
+                    time.sleep(1.5)
+                    continue
+                break  # quota or unknown model: next model
+            except Exception as exc:  # network error
+                last = exc
+                break
+    raise last or RuntimeError("no gemini model answered")
 
 
 def _bedrock(prompt: str) -> str | None:
@@ -152,12 +175,21 @@ def _words(text: str) -> set[str]:
     return out
 
 
-def is_supported(answer: str, passages: list[dict], min_share: float = 0.6) -> bool:
-    """True when the answer rests on the passages: every cited page was supplied, every number appears in them,
+def clean_citations(answer: str, passages: list[dict]) -> str:
+    """Models sometimes cite a page that was not supplied. Keep only real pages; drop a citation left empty."""
+    ok = {p["page"] for p in passages}
+
+    def fix(m: re.Match) -> str:
+        pages = [n for n in re.findall(r"\d+", m.group(0)) if int(n) in ok]
+        return f"(p. {', '.join(dict.fromkeys(pages))})" if pages else ""
+
+    out = re.sub(r"\(\s*pp?\.\s*\d+(?:\s*[-,–]\s*\d+)*\s*\)", fix, answer, flags=re.I)
+    return re.sub(r"\s+([.,;])", r"\1", re.sub(r"[ \t]{2,}", " ", out)).strip()
+
+
+def is_supported(answer: str, passages: list[dict], min_share: float = 0.5) -> bool:
+    """True when the answer rests on the passages: every number appears in them,
     and most of its content words occur in them. Anything else is discarded by the caller."""
-    cited = {int(a or b) for a, b in re.findall(r"\(\s*pp?\.\s*(\d+)|\bpages?\s+(\d+)", answer, re.I)}
-    if cited and not cited <= {p["page"] for p in passages}:
-        return False
     body = re.sub(r"\(\s*pp?\.\s*\d+(?:\s*[-,–]\s*\d+)*\s*\)|\bpages?\s+\d+", " ", answer, flags=re.I)
     source = " ".join(p["text"] for p in passages)
     for number in re.findall(r"\d[\d.,]*\d|\d", body):

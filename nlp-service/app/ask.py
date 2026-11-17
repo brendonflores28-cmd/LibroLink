@@ -50,6 +50,7 @@ INTENTS = [
     (re.compile(r"respondent|participant|sample|population|subject", re.I), "respondents participants sample population selected"),
     (re.compile(r"problem|objective|purpose|aim", re.I), "statement of the problem objectives purpose of the study aimed to"),
     (re.compile(r"recommend|future|suggest", re.I), "recommendations future researchers suggested"),
+    (re.compile(r"contribut|significan|importan|impact|implication|benefit|role of|usefulness", re.I), "contribution significance of the study benefits objectives results conclusion recommendation"),
     (re.compile(r"\bwhere\b|location|conducted|place", re.I), "located in barangays municipality province city study area locale site"),
 ]
 # Words that make a question a question but say nothing about the topic: never counted as "missing from the PDF".
@@ -165,6 +166,9 @@ def answer(record_id: int, question: str, history: list[dict]) -> dict:
             return refused()
         floor = ranked[0]["score"] * config.ASK_PASSAGE_RATIO
         passages = [p for p in ranked if p["score"] >= max(floor, config.ASK_MIN_SCORE * 0.8)][: config.TOP_K]
+        # A person or the study's own contribution: the title page names who did what, so give the writer page 1 too.
+        if pages and re.search(r"contribut|who|author|researcher|role", question, re.I) and all(p["page"] != 1 for p in passages):
+            passages.append({"page": 1, "text": re.sub(r"\s+", " ", pages[0]).strip()[:1500], "score": ranked[0]["score"]})
 
     sources = [{"page": p["page"], "text": p["text"][:500], "score": p["score"]} for p in passages]
     written = llm.answer(question, passages, history)
@@ -172,6 +176,7 @@ def answer(record_id: int, question: str, history: list[dict]) -> dict:
     if written is None:  # no key, or the provider failed: show the PDF's own passages
         return {"answer": extractive(question, passages, overview), "sources": sources, "answered_by_llm": False, "found": True}
 
+    written = llm.clean_citations(written, passages)
     if written.strip() == NOT_FOUND or not llm.is_supported(written, passages):
         return refused()
     return {"answer": written, "sources": sources, "answered_by_llm": True, "found": True}
