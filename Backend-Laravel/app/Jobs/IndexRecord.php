@@ -66,6 +66,11 @@ class IndexRecord implements ShouldQueue
             }
         }
 
+        // Bibliographic data read from the PDF's own title page (only a PDF has it).
+        $citation = $result['citation'] ?? null;
+        $record->citation_data = $record->file_path ? ($citation ?: null) : null;
+        $record->pub_year = isset($citation['year']['value']) ? (int) $citation['year']['value'] : null;
+
         $record->keywords()->sync($keywords);
         $record->forceFill(['index_status' => 'indexed'])->save();
     }

@@ -16,7 +16,7 @@ use App\Permissions\V1\Abilities;
  * A research record (thesis, capstone or faculty publication) that belongs to a user (its author).
  * Fillable lists the columns that may be mass assigned with Record::create([...]).
  */
-#[Fillable(['title', 'abstract', 'summary', 'status', 'user_id', 'file_path', 'index_status'])]
+#[Fillable(['title', 'abstract', 'summary', 'status', 'user_id', 'file_path', 'index_status', 'citation_data', 'pub_year'])]
 class Record extends Model
 {
     /** Status of a published (visible) record. New records get it unless staff choose another. */
@@ -47,6 +47,11 @@ class Record extends Model
     public function holds(): HasMany
     {
         return $this->hasMany(AccessHold::class);
+    }
+
+    protected function casts(): array
+    {
+        return ['citation_data' => 'array'];
     }
 
     public function hasFullCopy(): bool
