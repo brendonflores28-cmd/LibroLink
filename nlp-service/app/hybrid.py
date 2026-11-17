@@ -26,7 +26,7 @@ FIELD_W = {"title": 3.0, "authors": 2.5, "keywords": 2.0, "abstract": 1.5, "body
 K1, B = 1.2, 0.5
 RRF_K = 20
 RRF_W = {"keyword": 1.0, "record": 0.9, "chunk": 0.7}
-MIN_COVERAGE = 0.40     # a record needs at least this share of the query's words to enter the keyword list
+MIN_COVERAGE = 0.50     # a record needs at least this share (by rarity) of the query's words to enter the keyword list
 MIN_REC_COS = 0.34      # title + abstract meaning match
 MIN_CHUNK_COS = 0.46    # passage meaning match
 MATCH_W = {"exact": 1.0, "fuzzy": 0.7, "synonym": 0.65}
@@ -191,6 +191,11 @@ def analyse(query: str, idx: Index) -> tuple[list[dict], int, str]:
     raw = words(query)
     joined = re.findall(r"[a-z]+(?:-[a-z]+)+", query.lower())  # "mag-aaral" is one Taglish word
     extra_words = [j.replace("-", "") for j in joined if j.replace("-", "") in TAGLISH]
+    for j in joined:  # "mag-aaral" is searched as the one word it is, not as "mag" + "aaral"
+        if j.replace("-", "") in TAGLISH:
+            for part in j.split("-"):
+                if part in raw:
+                    raw.remove(part)
     terms: list[dict] = []
     english = []
     groups = 0
@@ -233,6 +238,7 @@ def keyword_scores(real: list[dict], groups: int, idx: Index) -> dict[int, dict]
     for rid, d in idx.docs.items():
         score = 0.0
         best: dict[int, float] = {}
+        present: dict[int, float] = {}
         fields: set[str] = set()
         for t in real:
             s = t["stem"]
@@ -250,9 +256,12 @@ def keyword_scores(real: list[dict], groups: int, idx: Index) -> dict[int, dict]
             idf = idx.idf(s)
             score += MATCH_W[t["kind"]] * idf * tfw * (K1 + 1) / (tfw + K1)
             best[t["group"]] = max(best.get(t["group"], 0.0), strength * MATCH_W[t["kind"]])
+            present[t["group"]] = max(present.get(t["group"], 0.0), MATCH_W[t["kind"]])
         if score:
             cov = sum(group_idf[g] * v for g, v in best.items()) / total
-            out[rid] = {"bm25": score, "coverage": cov, "fields": fields, "stems": {t["stem"] for t in real if any(d["tf"][f].get(t["stem"]) for f in FIELD_W)}}
+            # presence: share of the query's words found anywhere (a typo or synonym counts a little less); gates the keyword list
+            pres = sum(group_idf[g] * v for g, v in present.items()) / total
+            out[rid] = {"bm25": score, "coverage": cov, "presence": pres, "fields": fields, "stems": {t["stem"] for t in real if any(d["tf"][f].get(t["stem"]) for f in FIELD_W)}}
     return out
 
 
@@ -365,7 +374,7 @@ def search(query: str, k: int = 50, snippets: int = 100) -> list[dict]:
     chunk = chunk_scores(vector)
 
     lists = {
-        "keyword": [rid for rid, v in sorted(kw.items(), key=lambda kv: -kv[1]["bm25"]) if v["coverage"] >= MIN_COVERAGE],
+        "keyword": [rid for rid, v in sorted(kw.items(), key=lambda kv: -kv[1]["bm25"]) if v["presence"] >= MIN_COVERAGE],
         "record": [rid for rid, s in sorted(rec.items(), key=lambda kv: -kv[1]) if s >= MIN_REC_COS],
         "chunk": [rid for rid, v in sorted(chunk.items(), key=lambda kv: -kv[1]["cos"]) if v["cos"] >= MIN_CHUNK_COS],
     }
@@ -378,7 +387,7 @@ def search(query: str, k: int = 50, snippets: int = 100) -> list[dict]:
     records = {r["id"]: r for r in _records(order)}
     results, ceiling = [], 1.0
     for position, rid in enumerate(order):
-        cov = kw[rid]["coverage"] if rid in kw and kw[rid]["coverage"] >= MIN_COVERAGE else 0.0
+        cov = kw[rid]["coverage"] if rid in kw and kw[rid]["presence"] >= MIN_COVERAGE else 0.0
         sem = max(rec.get(rid, 0.0), chunk.get(rid, {}).get("cos", 0.0) * 0.9)
         sem_n = min(1.0, max(0.0, (sem - 0.15) / 0.45))
         score = min(ceiling, 1 - (1 - sem_n) * (1 - 0.95 * cov))
