@@ -1,0 +1,237 @@
+[
+ {
+  "q": "eswin farming QR cod",
+  "expect": [
+   324
+  ],
+  "note": "typo",
+  "set": "core"
+ },
+ {
+  "q": "resident information management system",
+  "expect": [
+   325
+  ],
+  "set": "core"
+ },
+ {
+  "q": "aquatic products e-commerce agile",
+  "expect": [
+   326
+  ],
+  "set": "core"
+ },
+ {
+  "q": "free sim card registration",
+  "expect": [
+   327
+  ],
+  "set": "core"
+ },
+ {
+  "q": "anselm ontological argument",
+  "expect": [
+   329
+  ],
+  "set": "core"
+ },
+ {
+  "q": "licensure exam math education",
+  "expect": [
+   332
+  ],
+  "note": "synonym",
+  "set": "core"
+ },
+ {
+  "q": "mangyan community development",
+  "expect": [
+   333,
+   351
+  ],
+  "set": "core"
+ },
+ {
+  "q": "water billing support system",
+  "expect": [
+   349
+  ],
+  "set": "core"
+ },
+ {
+  "q": "optical mark recognition exam checker",
+  "expect": [
+   335
+  ],
+  "set": "core"
+ },
+ {
+  "q": "phytoplankton speceis identifcation",
+  "expect": [
+   338
+  ],
+  "note": "typos",
+  "set": "core"
+ },
+ {
+  "q": "hotel front office management systems",
+  "expect": [
+   339
+  ],
+  "note": "plural",
+  "set": "core"
+ },
+ {
+  "q": "fintech touristic establishments",
+  "expect": [
+   340
+  ],
+  "set": "core"
+ },
+ {
+  "q": "parasites in goby fish Naujan Lake",
+  "expect": [
+   342,
+   345
+  ],
+  "set": "core"
+ },
+ {
+  "q": "habal habal drivers",
+  "expect": [
+   344
+  ],
+  "set": "core"
+ },
+ {
+  "q": "anti terrorism law awareness",
+  "expect": [
+   350
+  ],
+  "set": "core"
+ },
+ {
+  "q": "mangrove carbon sequestration",
+  "expect": [
+   352
+  ],
+  "set": "core"
+ },
+ {
+  "q": "sistema ng pagsubaybay sa baboy",
+  "expect": [
+   324
+  ],
+  "note": "taglish",
+  "set": "core"
+ },
+ {
+  "q": "kalusugang pangkaisipan ng mag-aaral sa unibersidad",
+  "expect": [
+   353
+  ],
+  "note": "taglish",
+  "set": "core"
+ },
+ {
+  "q": "teacher training needs",
+  "expect": [
+   330
+  ],
+  "note": "synonym",
+  "set": "core"
+ },
+ {
+  "q": "graduates job outcomes tracer",
+  "expect": [
+   331
+  ],
+  "note": "synonym",
+  "set": "core"
+ },
+ {
+  "q": "Selda",
+  "expect": [
+   331,
+   336,
+   330
+  ],
+  "note": "author name",
+  "set": "hard"
+ },
+ {
+  "q": "Guibone",
+  "expect": [
+   342,
+   345,
+   346,
+   347
+  ],
+  "note": "author name",
+  "set": "hard"
+ },
+ {
+  "q": "QR code swine",
+  "expect": [
+   324
+  ],
+  "set": "hard"
+ },
+ {
+  "q": "checker ng pagsusulit",
+  "expect": [
+   335
+  ],
+  "note": "taglish",
+  "set": "hard"
+ },
+ {
+  "q": "tsuper ng habal habal sa Mindoro",
+  "expect": [
+   344
+  ],
+  "note": "taglish",
+  "set": "hard"
+ },
+ {
+  "q": "kagubatan at paghahabi",
+  "expect": [
+   348
+  ],
+  "note": "taglish",
+  "set": "hard"
+ },
+ {
+  "q": "sakit ng isda sa Naujan",
+  "expect": [
+   342,
+   345
+  ],
+  "note": "taglish",
+  "set": "hard"
+ },
+ {
+  "q": "mental helth of students",
+  "expect": [
+   353
+  ],
+  "note": "typo",
+  "set": "hard"
+ },
+ {
+  "q": "licensure examnation maths teachers",
+  "expect": [
+   332
+  ],
+  "note": "typos",
+  "set": "hard"
+ },
+ {
+  "q": "carbon sequestraton mangroves oxygen",
+  "expect": [
+   352
+  ],
+  "note": "typo",
+  "set": "hard"
+ }
+]

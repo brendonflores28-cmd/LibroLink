@@ -9,14 +9,16 @@ requires the X-Api-Key header to match API_KEY.
 from __future__ import annotations
 
 import re
+import threading
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from . import ask, biblio, config, embeddings, extract, llm, store, text
+from . import ask, biblio, config, embeddings, extract, hybrid, llm, store, text
 
 app = FastAPI(title="LibroLink NLP Service", version="1.0.0")
 store.init()
+threading.Thread(target=hybrid.index, daemon=True).start()  # warm the search index while the model loads
 
 
 def require_key(x_api_key: str | None = Header(default=None)) -> None:
@@ -29,6 +31,7 @@ def require_key(x_api_key: str | None = Header(default=None)) -> None:
 class AbstractIn(BaseModel):
     title: str
     abstract: str
+    authors: str = ""
 
 
 class PagesIn(BaseModel):
@@ -38,6 +41,7 @@ class PagesIn(BaseModel):
 class SearchIn(BaseModel):
     query: str = Field(min_length=2, max_length=500)
     k: int = Field(default=50, ge=1, le=500)
+    snippets: int = Field(default=100, ge=0, le=500)
 
 
 class Turn(BaseModel):
@@ -52,9 +56,9 @@ class AskIn(BaseModel):
 
 # ----- helpers -----
 
-def _index_text(record_id: int, title: str, abstract: str, pages: list[str]) -> dict:
+def _index_text(record_id: int, title: str, abstract: str, pages: list[str], authors: str | None = None) -> dict:
     """Chunks, embeds and stores a record; returns keywords and summary."""
-    store.save_record(record_id, title, abstract, embeddings.embed_one(f"{title}. {abstract}"))
+    store.save_record(record_id, title, abstract, embeddings.embed_one(f"{title}. {abstract}"), authors)
     store.save_pages(record_id, pages)
 
     chunks = text.chunk_pages(pages, config.CHUNK_WORDS)
@@ -63,10 +67,12 @@ def _index_text(record_id: int, title: str, abstract: str, pages: list[str]) -> 
 
     # Keywords from the abstract plus the start of the body; summary from the abstract.
     body = " ".join(pages)[:20000]
+    keywords = text.keywords(f"{title}. {abstract} {body}", top=10)
+    store.save_keywords(record_id, " ".join(k["word"] for k in keywords))
     return {
         "pages": len(pages),
         "chunks": len(chunks),
-        "keywords": text.keywords(f"{title}. {abstract} {body}", top=10),
+        "keywords": keywords,
         "summary": text.summary(abstract, max_sentences=2) or abstract[:300],
     }
 
@@ -79,31 +85,36 @@ def health() -> dict:
 
 
 @app.post("/records/{record_id}/index", dependencies=[Depends(require_key)])
-async def index_pdf(record_id: int, file: UploadFile = File(...), title: str = Form(...), abstract: str = Form("")) -> dict:
+async def index_pdf(record_id: int, file: UploadFile = File(...), title: str = Form(...), abstract: str = Form(""), authors: str = Form("")) -> dict:
     """Pipeline: PyMuPDF text, Tesseract OCR for scanned pages, chunks, embeddings, TextRank."""
     data = await file.read()
     try:
         pages, ocr_pages = extract.extract_pages(data)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Could not read the PDF: {exc}") from exc
-    result = _index_text(record_id, title, abstract, pages)
-    result["ocrPages"] = ocr_pages
     try:  # title, authors, year ... exactly as printed in the PDF, for the citation generator
-        result["citation"] = biblio.extract(data, pages)
+        citation = biblio.extract(data, pages)
     except Exception as exc:  # a strange layout must never stop the indexing
         print(f"[biblio] could not read the title page of record {record_id}: {exc}")
-        result["citation"] = {}
+        citation = {}
+    # The names printed in the PDF are searchable too (a search for "Selda" finds the papers Selda co-wrote).
+    names = "; ".join([authors, *(a["value"] for a in citation.get("authors", []))]).strip("; ")
+    result = _index_text(record_id, title, abstract, pages, names)
+    result["ocrPages"] = ocr_pages
+    result["citation"] = citation
     return result
 
 
 @app.put("/records/{record_id}/abstract", dependencies=[Depends(require_key)])
 def index_abstract(record_id: int, body: AbstractIn) -> dict:
     """For records without a PDF: search and related studies use the abstract only."""
-    store.save_record(record_id, body.title, body.abstract, embeddings.embed_one(f"{body.title}. {body.abstract}"))
+    store.save_record(record_id, body.title, body.abstract, embeddings.embed_one(f"{body.title}. {body.abstract}"), body.authors)
+    keywords = text.keywords(f"{body.title}. {body.abstract}", top=10)
+    store.save_keywords(record_id, " ".join(k["word"] for k in keywords))
     return {
         "pages": 0,
         "chunks": 0,
-        "keywords": text.keywords(f"{body.title}. {body.abstract}", top=10),
+        "keywords": keywords,
         "summary": text.summary(body.abstract, max_sentences=2) or body.abstract[:300],
     }
 
@@ -121,7 +132,7 @@ def update_pages(record_id: int, body: PagesIn) -> dict:
     record = store.get_record(record_id)
     if record is None:
         raise HTTPException(status_code=404, detail="Record not indexed")
-    return _index_text(record_id, record["title"], record["abstract"], body.pages)
+    return _index_text(record_id, record["title"], record["abstract"], body.pages, record["authors"])
 
 
 @app.delete("/records/{record_id}", dependencies=[Depends(require_key)])
@@ -132,24 +143,11 @@ def delete(record_id: int) -> dict:
 
 @app.post("/search", dependencies=[Depends(require_key)])
 def search(body: SearchIn) -> dict:
-    """Hybrid search: meaning (cosine on the abstract) combined with exact words in title, abstract and full text.
+    """Hybrid search (see app/hybrid.py): keywords (typos, plurals, synonyms, Taglish) fused with meaning.
 
-    relevance = 1 - (1 - semantic) * (1 - exact), so a paper that is close in meaning OR contains the
-    exact words scores high, and one that does both scores higher.
+    Each result: record_id, score (0..1), matched_in, snippet, page (when the match is inside the PDF), highlights.
     """
-    from . import lexical
-
-    semantic = {r["record_id"]: r["score"] for r in store.search_records(embeddings.embed_one(body.query), 500)}
-    exact = lexical.coverage(body.query)
-    results = []
-    for rid in set(semantic) | set(exact):
-        sem = min(1.0, max(0.0, (semantic.get(rid, 0.0) - 0.12) / 0.5))
-        lex = 0.95 * exact.get(rid, 0.0)
-        score = 1 - (1 - sem) * (1 - lex)
-        if score >= 0.2:
-            results.append({"record_id": rid, "score": round(score, 4), "semantic": round(sem, 4), "exact": round(lex, 4)})
-    results.sort(key=lambda r: -r["score"])
-    return {"results": results[: body.k]}
+    return {"results": hybrid.search(body.query, body.k, body.snippets)}
 
 
 @app.get("/records/{record_id}/related", dependencies=[Depends(require_key)])
