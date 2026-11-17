@@ -4,6 +4,7 @@ import { ask, toast } from '../../lib/notify'
 import ErrorBox from '../../components/ErrorBox'
 import FieldError from '../../components/FieldError'
 import Modal from '../../components/Modal'
+import PasswordRules from '../../components/PasswordRules'
 import Pagination from '../../components/Pagination'
 
 const EMPTY = { name: '', email: '', password: '', role: 'user', isManager: false, isActive: true }
@@ -110,6 +111,7 @@ function UserModal({ user, onClose, onSaved }) {
         <label>Password {user && <span className="muted small">(leave empty to keep)</span>}
           <input type="password" name="password" value={form.password} onChange={set('password')} /><FieldError error={error} name="password" />
         </label>
+        {(!user || form.password) && <PasswordRules password={form.password} />}
         <label>Role
           <select name="role" value={form.role} onChange={set('role')}>
             <option value="user">Student</option>

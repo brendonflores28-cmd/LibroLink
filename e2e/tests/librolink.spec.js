@@ -347,6 +347,28 @@ test.describe('chat controls (student)', () => {
   })
 })
 
+test.describe('password checklist', () => {
+  test('rules turn red or green as the password is typed', async ({ page }) => {
+    await page.goto('/register')
+    const rules = page.getByTestId('pw-rules').first()
+    const states = async () => rules.locator('li').evaluateAll((li) => li.map((x) => x.dataset.state))
+    expect(await states()).toEqual(['idle', 'idle', 'idle', 'idle'])
+    await page.getByLabel('Password', { exact: true }).fill('abc')
+    expect(await states()).toEqual(['bad', 'bad', 'ok', 'bad'])
+    await page.getByLabel('Password', { exact: true }).fill('abcdefgh')
+    expect(await states()).toEqual(['ok', 'bad', 'ok', 'bad'])
+    await page.getByLabel('Password', { exact: true }).fill('Abcdefg1')
+    expect(await states()).toEqual(['ok', 'ok', 'ok', 'ok'])
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled()
+    await page.getByLabel('Confirm password').fill('Abcdefg2')
+    await expect(page.locator('.pw-rule').filter({ hasText: 'Passwords match' })).toHaveAttribute('data-state', 'bad')
+    await page.getByLabel('Confirm password').fill('Abcdefg1')
+    await expect(page.locator('.pw-rule').filter({ hasText: 'Passwords match' })).toHaveAttribute('data-state', 'ok')
+    await page.getByLabel('Password', { exact: true }).fill('abc')
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeDisabled()
+  })
+})
+
 test.describe('access holds', () => {
   test('request, approve, faculty cannot change it, release', async ({ browser }) => {
     // faculty requests
