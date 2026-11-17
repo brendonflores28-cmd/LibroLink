@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Filters\V1\RecordFilter;
 use App\Http\Resources\V1\RecordResource;
+use App\Jobs\IndexRecord;
 use App\Models\Record;
+use App\Services\NlpClient;
 use App\Models\User;
 use App\Http\Requests\Api\V1\ReplaceRecordRequest;
 use App\Http\Requests\Api\V1\StoreRecordRequest;
@@ -36,9 +38,10 @@ class UserRecordsController extends APIController
     {
         if ($this->isAble('store', Record::class)) {
             // ['user' => 'user_id'] turns the id taken from the URL into the user_id column
-            return new RecordResource(
-                Record::create($request->mappedAttributes(['user' => 'user_id']))
-            );
+            $record = Record::create($request->mappedAttributes(['user' => 'user_id']) + ['status' => Record::PUBLISHED]);
+            IndexRecord::dispatch($record->id); // searchable right away
+
+            return new RecordResource($record);
         }
 
         return $this->notAuthorized('You are not authorized to create that resource.');
@@ -52,6 +55,10 @@ class UserRecordsController extends APIController
     {
         if ($this->isAble('replace', $record)) {
             $record->update($request->mappedAttributes());
+
+            if ($record->wasChanged(['title', 'abstract'])) {
+                IndexRecord::dispatch($record->id);
+            }
 
             return new RecordResource($record);
         }
@@ -68,6 +75,10 @@ class UserRecordsController extends APIController
         if ($this->isAble('update', $record)) {
             $record->update($request->mappedAttributes());
 
+            if ($record->wasChanged(['title', 'abstract'])) {
+                IndexRecord::dispatch($record->id);
+            }
+
             return new RecordResource($record);
         }
 
@@ -81,6 +92,7 @@ class UserRecordsController extends APIController
     public function destroy(User $user, Record $record)
     {
         if ($this->isAble('delete', $record)) {
+            app(NlpClient::class)->forget($record->id);
             $record->delete();
 
             return $this->ok('Record successfully deleted');

@@ -112,7 +112,8 @@ class LibraryFeaturesTest extends TestCase
 
         $this->getJson("/api/v1/records/{$record->id}/citations", $headers)
             ->assertOk()
-            ->assertJsonStructure(['data' => ['apa' => ['text', 'html'], 'mla', 'acm', 'ieee']]);
+            ->assertJsonPath('data.available', false) // no PDF: a message instead of a citation
+            ->assertJsonStructure(['data' => ['message', 'fields', 'citations']]);
 
         $this->getJson('/api/v1/activity-logs', $headers)->assertStatus(403);
         $this->getJson('/api/v1/activity-logs', $manager)->assertOk();

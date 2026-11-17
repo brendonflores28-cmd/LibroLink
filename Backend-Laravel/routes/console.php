@@ -28,8 +28,8 @@ Artisan::command('records:release-holds', function () {
                 ->whereDate('ends_on', '>=', now()->toDateString())
                 ->exists();
 
-            if (! $stillHeld && $hold->record?->status === 'H') {
-                $hold->record->forceFill(['status' => 'A'])->save();
+            if (! $stillHeld && $hold->record?->status === Record::ON_HOLD) {
+                $hold->record->forceFill(['status' => Record::PUBLISHED])->save();
             }
 
             $released++;

@@ -16,9 +16,15 @@ use App\Permissions\V1\Abilities;
  * A research record (thesis, capstone or faculty publication) that belongs to a user (its author).
  * Fillable lists the columns that may be mass assigned with Record::create([...]).
  */
-#[Fillable(['title', 'abstract', 'summary', 'status', 'user_id', 'file_path', 'index_status'])]
+#[Fillable(['title', 'abstract', 'summary', 'status', 'user_id', 'file_path', 'index_status', 'citation_data', 'pub_year'])]
 class Record extends Model
 {
+    /** Status of a published (visible) record. New records get it unless staff choose another. */
+    public const PUBLISHED = 'A';
+
+    /** Status while an approved access hold runs. */
+    public const ON_HOLD = 'H';
+
     // Gives the model access to factories (used by seeders and tests).
     use HasFactory;
 
@@ -43,6 +49,11 @@ class Record extends Model
         return $this->hasMany(AccessHold::class);
     }
 
+    protected function casts(): array
+    {
+        return ['citation_data' => 'array'];
+    }
+
     public function hasFullCopy(): bool
     {
         return $this->file_path !== null;
@@ -58,7 +69,7 @@ class Record extends Model
             return false;
         }
 
-        if ($this->status !== 'H') {
+        if ($this->status !== self::ON_HOLD) {
             return true;
         }
 

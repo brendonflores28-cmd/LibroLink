@@ -54,7 +54,7 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
     <aside className="chat">
       <header className="chat-head">
         <h2>Ask about this paper</h2>
-        <p className="muted">Answers come only from this paper. Check the cited pages.</p>
+        <p className="muted">Answers come only from this PDF. Check the cited pages.</p>
       </header>
 
       {!ready && <p className="notice">This paper is still being processed. The assistant will be ready in a few minutes.</p>}
@@ -73,7 +73,9 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
               ? <p className="bubble bubble-bot muted">Reading the paper…</p>
               : (
                 <div className="bubble bubble-bot">
-                  <p className="answer">{m.answer}</p>
+                  {m.found === false
+                    ? <p className="answer notice-inline" role="status" data-testid="not-in-pdf">{m.answer}</p>
+                    : <p className="answer">{m.answer}</p>}
                   {m.sources?.length > 0 && (
                     <div className="pages">
                       {[...new Set(m.sources.map((s) => s.page))].sort((a, b) => a - b).map((p) => (

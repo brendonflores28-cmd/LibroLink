@@ -13,8 +13,13 @@ STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "./storage")).resolve()
 EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 CHUNK_WORDS = int(os.getenv("CHUNK_WORDS", "300"))
 TOP_K = int(os.getenv("TOP_K", "5"))
-MIN_SCORE = float(os.getenv("MIN_SCORE", "0.25"))
-WEAK_SCORE = float(os.getenv("WEAK_SCORE", "0.15"))
+# Ask-the-PDF refuses to answer when the best passage scores below this (cosine + 0.3 * exact-word share).
+ASK_MIN_SCORE = float(os.getenv("ASK_MIN_SCORE", "0.35"))
+# Passages given to the answer writer must also reach this share of the best score.
+# Refuse when this share of the question's topic words never appears in the PDF, unless one sentence matches very strongly.
+ASK_MAX_MISSING = float(os.getenv("ASK_MAX_MISSING", "0.5"))
+ASK_STRONG_COS = float(os.getenv("ASK_STRONG_COS", "0.6"))
+ASK_PASSAGE_RATIO = float(os.getenv("ASK_PASSAGE_RATIO", "0.75"))
 TESSERACT_CMD = os.getenv("TESSERACT_CMD", "")
 OCR_LANG = os.getenv("OCR_LANG", "eng")
 # Which LLM writes answers: "gemini" (free tier), "bedrock" (AWS) or "ollama" (local).

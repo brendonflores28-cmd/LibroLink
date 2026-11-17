@@ -40,7 +40,9 @@ class RecordController extends APIController
         // Apply the filters from the URL (?status=A, ?title=*x*, ?include=author ...)
         return RecordResource::collection(
             Record::filter($filters)->paginate($this->perPage())->withQueryString()
-        );
+        )->additional(['meta' => ['facets' => ['years' => Record::whereNotNull('pub_year')
+            ->selectRaw('pub_year as year, count(*) as total')->groupBy('pub_year')->orderByDesc('pub_year')->get()
+            ->map(fn ($y) => ['year' => (int) $y->year, 'count' => (int) $y->total])->values()]]]);
     }
 
     /**
@@ -69,7 +71,7 @@ class RecordController extends APIController
     {
         // Ask RecordPolicy::store() (checks the ability stored in the token)
         if ($this->isAble('store', Record::class)) {
-            $record = Record::create($request->mappedAttributes());
+            $record = Record::create($request->mappedAttributes() + ['status' => Record::PUBLISHED]);
             IndexRecord::dispatch($record->id);
             ActivityLogger::log('create_record', $record);
 
@@ -132,41 +134,61 @@ class RecordController extends APIController
     /**
      * Search records
      *
-     * Semantic search through the NLP service. Falls back to a title/abstract/keyword
-     * search when the service is down. Accepts the same filters as the list.
+     * Hybrid smart search: keyword matching (title, abstract, authors, keywords, PDF text; typos, plurals,
+     * synonyms, English and Taglish) merged with semantic matching from the NLP service. Every result says why
+     * it matched (snippet, page inside the PDF, matched fields). Falls back to a plain keyword search when the
+     * service is down.
      *
-     * @queryParam q string required The search text. Example: flood
+     * @queryParam q string required The search text. Example: flood warning
+     * @queryParam order string relevance (default) or newest. Example: newest
+     * @queryParam year integer Only records whose PDF prints this year. Example: 2024
+     * @queryParam author string Author name; use * as a wildcard. Example: *Guibone*
+     * @queryParam page integer The page number. Example: 1
      */
     public function search(Request $request, RecordFilter $filters, NlpClient $nlp): JsonResponse
     {
-        $request->validate(['q' => ['required', 'string', 'min:2', 'max:500']]);
+        $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:500'],
+            'order' => ['nullable', 'in:relevance,newest'],
+            'year' => ['nullable', 'regex:/^\d{4}(,\d{4})*$/'],
+        ]);
 
         $query = trim($request->query('q'));
-        $base = Record::filter($filters)->with('keywords');
-        $hits = $nlp->search($query, 200);
-        $mode = 'semantic';
+        $order = $request->query('order', 'relevance');
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = $this->perPage();
+
+        $hits = $nlp->search($query, 200, $order === 'newest' ? 200 : min(200, $page * $perPage));
+        $mode = 'hybrid';
+        $base = fn () => Record::filter($filters)->with(['keywords', 'author']);
 
         if ($hits !== null) {
-            $scores = collect($hits)->pluck('score', 'record_id');
-            $records = $base->whereIn('id', $scores->keys())->get()
-                ->each(fn (Record $r) => $r->match_score = max(0, (float) $scores[$r->id]))
-                ->sortByDesc('match_score')
-                ->values();
+            $byId = collect($hits)->keyBy('record_id');
+            $facetYears = Record::whereIn('id', $byId->keys())->whereNotNull('pub_year')
+                ->selectRaw('pub_year as year, count(*) as total')->groupBy('pub_year')->orderByDesc('pub_year')->get();
+            $records = $base()->whereIn('id', $byId->keys())->get()
+                ->each(function (Record $r) use ($byId) {
+                    $hit = $byId[$r->id];
+                    $r->match_score = max(0, (float) $hit['score']);
+                    $r->match = [
+                        'matchedIn' => $hit['matched_in'] ?? [],
+                        'snippet' => $hit['snippet'] ?? null,
+                        'page' => $hit['page'] ?? null,
+                        'highlights' => $hit['highlights'] ?? [],
+                    ];
+                })
+                ->sortBy(fn (Record $r) => -$r->match_score);
         } else {
             $mode = 'keyword';
-            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $query).'%';
-            $records = $base->where(fn ($q) => $q
-                ->where('title', 'like', $like)
-                ->orWhere('abstract', 'like', $like)
-                ->orWhereHas('keywords', fn ($k) => $k->where('word', 'like', $like)))
-                ->latest('id')
-                ->get();
+            [$records, $facetYears] = $this->keywordFallback($query, $base);
         }
+
+        $records = $order === 'newest'
+            ? $records->sortByDesc(fn (Record $r) => [$r->created_at->timestamp, $r->id])->values()
+            : $records->values();
 
         ActivityLogger::log('search', details: ['query' => $query, 'mode' => $mode, 'results' => $records->count()]);
 
-        $page = max(1, (int) $request->query('page', 1));
-        $perPage = $this->perPage();
         $paginator = new LengthAwarePaginator(
             $records->forPage($page, $perPage)->values(),
             $records->count(),
@@ -176,8 +198,55 @@ class RecordController extends APIController
         );
 
         return RecordResource::collection($paginator)
-            ->additional(['meta' => ['searchMode' => $mode, 'query' => $query]])
+            ->additional(['meta' => [
+                'searchMode' => $mode,
+                'query' => $query,
+                'order' => $order,
+                'facets' => ['years' => $facetYears->map(fn ($y) => ['year' => (int) $y->year, 'count' => (int) $y->total])->values()],
+            ]])
             ->response();
+    }
+
+    /**
+     * Plain keyword search used when the NLP service is down: any word of the query in the title, abstract,
+     * keywords or author name, best (most words matched) first.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: \Illuminate\Support\Collection}
+     */
+    private function keywordFallback(string $query, \Closure $base): array
+    {
+        $words = collect(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($query), -1, PREG_SPLIT_NO_EMPTY))
+            ->filter(fn ($w) => mb_strlen($w) >= 3)->unique()->values();
+        $like = fn (string $w) => '%'.str_replace(['%', '_'], ['\\%', '\\_'], $w).'%';
+
+        $records = $base()->where(function ($q) use ($words, $like) {
+            foreach ($words as $w) {
+                $q->orWhere('title', 'like', $like($w))
+                    ->orWhere('abstract', 'like', $like($w))
+                    ->orWhereHas('keywords', fn ($k) => $k->where('word', 'like', $like($w)))
+                    ->orWhereHas('author', fn ($a) => $a->where('name', 'like', $like($w)));
+            }
+        })->get()->each(function (Record $r) use ($words) {
+            $haystack = [
+                'title' => mb_strtolower($r->title), 'abstract' => mb_strtolower((string) $r->abstract),
+                'keywords' => mb_strtolower($r->keywords->pluck('word')->implode(' ')), 'authors' => mb_strtolower((string) $r->author?->name),
+            ];
+            $matched = $words->filter(fn ($w) => collect($haystack)->contains(fn ($text) => str_contains($text, $w)));
+            $r->match_score = $words->isEmpty() ? 0 : $matched->count() / $words->count();
+            $sentence = collect(preg_split('/(?<=[.!?])\s+/u', (string) $r->abstract))
+                ->first(fn ($s) => $matched->contains(fn ($w) => str_contains(mb_strtolower($s), $w)));
+            $r->match = [
+                'matchedIn' => collect($haystack)->filter(fn ($text) => $matched->contains(fn ($w) => str_contains($text, $w)))->keys()->all(),
+                'snippet' => $sentence ? mb_strimwidth($sentence, 0, 260, '…') : null,
+                'page' => null,
+                'highlights' => $matched->values()->all(),
+            ];
+        })->sortByDesc(fn (Record $r) => [$r->match_score, $r->id])->values();
+
+        $years = $records->whereNotNull('pub_year')->groupBy('pub_year')
+            ->map(fn ($g, $y) => (object) ['year' => $y, 'total' => $g->count()])->sortByDesc('year')->values();
+
+        return [$records, $years];
     }
 
     /**
@@ -209,7 +278,7 @@ class RecordController extends APIController
     /**
      * Citations
      *
-     * The record cited in APA, MLA, ACM and IEEE style.
+     * The record cited in APA 7, MLA 9, IEEE, Chicago and Harvard style, using only text printed in its PDF.
      */
     public function citations(Record $record, CitationService $citations): JsonResponse
     {

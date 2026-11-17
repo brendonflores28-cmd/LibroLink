@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, FileText, MessageCircle, Quote } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -11,6 +11,8 @@ import ErrorBox from '../components/ErrorBox'
 /** PDF viewer with the ask-PDF chat beside it. */
 export default function Viewer() {
   const { id } = useParams()
+  const [query] = useSearchParams()
+  const startPage = Math.max(1, Number(query.get('page')) || 1) // search results open the PDF at the matching page
   const { user } = useAuth()
   const [record, setRecord] = useState(null)
   const [error, setError] = useState(null)
@@ -56,7 +58,7 @@ export default function Viewer() {
             )}
           </div>
         </details>
-        <PdfViewer key={id} ref={viewer} recordId={id} viewerName={user.name} onAsk={() => setTab('ask')} />
+        <PdfViewer key={id} ref={viewer} recordId={id} startPage={startPage} viewerName={user.name} onAsk={() => setTab('ask')} />
       </section>
       <ChatPanel key={`chat-${id}`} recordId={id} indexStatus={a.indexStatus} onPage={(p) => { setTab('pdf'); setTimeout(() => viewer.current?.goTo(p), 0) }} />
       {citing && <CiteModal record={record} onClose={() => setCiting(false)} />}

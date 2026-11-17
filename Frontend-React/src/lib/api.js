@@ -89,7 +89,8 @@ export function qs(params) {
 
 /** JSON:API-style body expected by the record form requests. */
 export function recordBody({ title, abstract, status, authorId }) {
-  const data = { attributes: { title, abstract, status } }
+  const data = { attributes: { title, abstract } }
+  if (status) data.attributes.status = status // librarians and managers only; the server ignores it for others
   if (authorId) data.relationships = { user: { data: { id: Number(authorId) } } }
   return { data }
 }

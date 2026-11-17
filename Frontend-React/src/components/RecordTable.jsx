@@ -22,6 +22,7 @@ const SORTS = [
  */
 export default function RecordTable({ endpoint = '/records', title = 'Records', showNew = true }) {
   const { can, canEditRecord, canDeleteRecord } = useAuth()
+  const staff = can('record:update') // statuses are for librarians and managers
   const [params, setParams] = useSearchParams()
   const [titleInput, setTitleInput] = useState(params.get('title') || '')
   const [result, setResult] = useState(null)
@@ -70,12 +71,14 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
       </div>
       <form className="toolbar" onSubmit={(e) => { e.preventDefault(); update({ title: titleInput.trim() }) }}>
         <input value={titleInput} onChange={(e) => setTitleInput(e.target.value)} placeholder="Filter by title" aria-label="Filter by title" />
-        <select value={status} onChange={(e) => update({ status: e.target.value })} aria-label="Status filter">
-          <option value="">All statuses</option>
-          {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{k} - {v}</option>)}
-        </select>
+        {staff && (
+          <select value={status} onChange={(e) => update({ status: e.target.value })} aria-label="Status filter">
+            <option value="">All statuses</option>
+            {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        )}
         <select value={sort} onChange={(e) => update({ sort: e.target.value })} aria-label="Sort">
-          {SORTS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {SORTS.filter(([k]) => staff || k !== 'status').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <button className="btn-ghost">Apply</button>
         {(status || titleFilter) && <button type="button" className="btn-link" onClick={() => { setTitleInput(''); setParams({}) }}>Clear</button>}
@@ -83,13 +86,13 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
       <ErrorBox error={error} />
       <div className="table-wrap" aria-busy={loading}>
         <table className="table">
-          <thead><tr><th>Title</th><th>Author</th><th>Status</th><th>Added</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>Title</th><th>Author</th>{staff && <th>Status</th>}<th>Added</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {result?.data.map((r) => (
               <tr key={r.id}>
                 <td><Link to={`/records/${r.id}`}>{r.attributes.title}</Link></td>
                 <td>{r.includes?.attributes?.name ? <Link to={`/authors/${r.relationships.author.data.id}`}>{r.includes.attributes.name}</Link> : '—'}</td>
-                <td><StatusBadge status={r.attributes.status} /></td>
+                {staff && <td><StatusBadge status={r.attributes.status} /></td>}
                 <td className="nowrap">{new Date(r.attributes.createdAt).toLocaleDateString()}</td>
                 <td className="row-actions">
                   {canEditRecord(r) && <Link className="btn-small btn-ghost" to={`/records/${r.id}/edit`}>Edit</Link>}

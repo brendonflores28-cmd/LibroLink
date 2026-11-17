@@ -52,6 +52,11 @@ def init() -> None:
             CREATE INDEX IF NOT EXISTS chunks_record ON chunks(record_id);
             """
         )
+        # Search fields added later: author names and keywords of each record.
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(records)").fetchall()}
+        for column in ("authors", "keywords"):
+            if column not in columns:
+                conn.execute(f"ALTER TABLE records ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
 
 
 def _to_blob(vector: np.ndarray) -> bytes:
@@ -65,20 +70,29 @@ def _from_blob(blob: bytes) -> np.ndarray:
 def _invalidate() -> None:
     global _record_cache
     _record_cache = None
-    from . import lexical
+    from . import hybrid, lexical
 
     lexical.reset()
+    hybrid.reset()
 
 
 # ----- writes -----
 
-def save_record(record_id: int, title: str, abstract: str, vector: np.ndarray) -> None:
+def save_record(record_id: int, title: str, abstract: str, vector: np.ndarray, authors: str | None = None) -> None:
+    """Insert or update a record. `authors` (names, for the search index) is kept as it is when not given."""
     with _lock, connect() as conn:
         conn.execute(
-            "INSERT INTO records (id, title, abstract, embedding) VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(id) DO UPDATE SET title=excluded.title, abstract=excluded.abstract, embedding=excluded.embedding",
-            (record_id, title, abstract, _to_blob(vector)),
+            "INSERT INTO records (id, title, abstract, embedding, authors) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET title=excluded.title, abstract=excluded.abstract, embedding=excluded.embedding, "
+            "authors=CASE WHEN ? IS NULL THEN records.authors ELSE excluded.authors END",
+            (record_id, title, abstract, _to_blob(vector), authors or "", authors),
         )
+    _invalidate()
+
+
+def save_keywords(record_id: int, keywords: str) -> None:
+    with _lock, connect() as conn:
+        conn.execute("UPDATE records SET keywords = ? WHERE id = ?", (keywords, record_id))
     _invalidate()
 
 
@@ -99,6 +113,7 @@ def save_chunks(record_id: int, chunks: list[dict], vectors: np.ndarray) -> None
             "INSERT INTO chunks (record_id, page, position, text, embedding) VALUES (?, ?, ?, ?, ?)",
             [(record_id, c["page"], c["position"], c["text"], _to_blob(v)) for c, v in zip(chunks, vectors)],
         )
+    _invalidate()
 
 
 def delete_record(record_id: int) -> None:
@@ -117,7 +132,7 @@ def record_exists(record_id: int) -> bool:
 
 def get_record(record_id: int) -> dict | None:
     with connect() as conn:
-        row = conn.execute("SELECT id, title, abstract FROM records WHERE id = ?", (record_id,)).fetchone()
+        row = conn.execute("SELECT id, title, abstract, authors, keywords FROM records WHERE id = ?", (record_id,)).fetchone()
         return dict(row) if row else None
 
 
@@ -178,14 +193,18 @@ def search_records(vector: np.ndarray, k: int, exclude: int | None = None) -> li
 
 
 def top_chunks(record_id: int, vector: np.ndarray, k: int, query: str = "") -> list[dict]:
-    """The k passages of one record closest to the question (meaning plus exact words)."""
+    """The k passages of one record closest to the question.
+
+    Each passage carries `cos` (meaning), `lex` (share of the question's words found in it, 0..1)
+    and `score` = cos + 0.3 * lex, the number the Ask-the-PDF threshold is applied to.
+    """
     from . import lexical
 
     chunks, vectors = get_chunks(record_id)
     if not chunks:
         return []
-    sims = vectors.dot(np.asarray(vector, dtype=np.float32))
-    if query:
-        sims = sims + np.array([0.3 * lexical.chunk_bonus(query, c["text"]) for c in chunks], dtype=np.float32)
+    cos = vectors.dot(np.asarray(vector, dtype=np.float32))
+    lex = np.array([lexical.chunk_bonus(query, c["text"]) if query else 0.0 for c in chunks], dtype=np.float32)
+    sims = cos + 0.3 * lex
     order = np.argsort(-sims)[:k]
-    return [dict(chunks[i], score=round(float(sims[i]), 4)) for i in order]
+    return [dict(chunks[i], score=round(float(sims[i]), 4), cos=round(float(cos[i]), 4), lex=round(float(lex[i]), 4)) for i in order]

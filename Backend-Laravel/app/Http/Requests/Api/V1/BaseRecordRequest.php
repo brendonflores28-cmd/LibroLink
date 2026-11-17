@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Permissions\V1\Abilities;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -34,7 +35,18 @@ class BaseRecordRequest extends FormRequest
             }
         }
 
+        // Only librarians and managers set the status. For everybody else the field is
+        // ignored: new records are published by default and a hold cannot be changed.
+        if (! $this->canSetStatus()) {
+            unset($attributesToUpdate['status']);
+        }
+
         return $attributesToUpdate;
+    }
+
+    protected function canSetStatus(): bool
+    {
+        return (bool) $this->user()?->tokenCan(Abilities::UpdateRecord);
     }
 
     /**

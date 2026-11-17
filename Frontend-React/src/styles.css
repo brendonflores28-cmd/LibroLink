@@ -380,7 +380,7 @@ ul.rank { list-style: none; padding: 0; }
   h1 { font-size: 1.4rem; }
   .page { padding: 1.1rem 16px 2.5rem; }
   .logo-tag { display: none; }
-  .searchbar { grid-template-columns: 1fr; gap: 0.5rem; }
+  .searchbar { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
   .searchbox input { font-size: 1rem; }
   .result { grid-template-columns: 1fr; }
   .result-side { flex-direction: row; align-items: center; justify-content: space-between; }
@@ -397,3 +397,21 @@ ul.rank { list-style: none; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* Ask-the-PDF: answers keep their line breaks; "not in this document" is a neutral notice, not an error */
+.answer { white-space: pre-line; }
+.notice-inline { color: var(--muted, #5b6472); font-style: normal; border-left: 3px solid var(--line, #c9d1dc); padding-left: 10px; margin: 0; }
+
+/* Citation generator */
+.cite-bar { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+.cite-bar label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.cite-fields { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.cite-fields .missing em { color: var(--muted, #5b6472); }
+.cite-fields-title { margin: 14px 0 6px; font-size: 1rem; }
+.citation { overflow-wrap: anywhere; }
+
+/* Search: why a result matched */
+.result-snippet { margin: 0 0 0.4rem; color: #34414f; overflow-wrap: anywhere; }
+.result-snippet .page-chip { margin-left: 0.5rem; text-decoration: none; }
+.matched-in { margin: 0 0 0.5rem; }
+mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; }

@@ -97,9 +97,9 @@ class AccessHoldController extends APIController
             $record = $hold->record;
 
             if ($status === 'approved') {
-                $record->forceFill(['status' => 'H'])->save();
-            } elseif ($status === 'released' && $record->status === 'H') {
-                $record->forceFill(['status' => 'A'])->save();
+                $record->forceFill(['status' => Record::ON_HOLD])->save();
+            } elseif ($status === 'released' && $record->status === Record::ON_HOLD) {
+                $record->forceFill(['status' => Record::PUBLISHED])->save();
             }
         });
 

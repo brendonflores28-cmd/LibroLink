@@ -72,6 +72,12 @@ class RecordFilter extends QueryFilter
         return $this->builder->whereHas('author', fn ($q) => $q->where('name', 'like', $likeStr));
     }
 
+    /** ?year=2024  or  ?year=2023,2024: the year printed in the record's PDF. */
+    public function year($value)
+    {
+        return $this->builder->whereIn('pub_year', array_filter(array_map('intval', explode(',', $value))));
+    }
+
     public function status($value)
     {
         return $this->builder->whereIn('status', explode(',', $value));
