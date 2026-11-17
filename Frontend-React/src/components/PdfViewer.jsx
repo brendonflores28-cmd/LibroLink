@@ -12,12 +12,12 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
  * download button and a watermark carrying the viewer's name. Parents can
  * call ref.goTo(page) to jump to a page cited by the assistant (FR-10).
  */
-const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName, onAsk }, ref) {
+const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName, onAsk, startPage = 1 }, ref) {
   const canvasRef = useRef(null)
   const stageRef = useRef(null)
   const [pdf, setPdf] = useState(null)
-  const [page, setPage] = useState(1)
-  const [jump, setJump] = useState('1')
+  const [page, setPage] = useState(startPage)
+  const [jump, setJump] = useState(String(startPage))
   const [scale, setScale] = useState(1.2)
   const [error, setError] = useState(null)
   const renderTask = useRef(null)

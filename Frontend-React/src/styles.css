@@ -409,3 +409,9 @@ ul.rank { list-style: none; padding: 0; }
 .cite-fields .missing em { color: var(--muted, #5b6472); }
 .cite-fields-title { margin: 14px 0 6px; font-size: 1rem; }
 .citation { overflow-wrap: anywhere; }
+
+/* Search: why a result matched */
+.result-snippet { margin: 0 0 0.4rem; color: #34414f; overflow-wrap: anywhere; }
+.result-snippet .page-chip { margin-left: 0.5rem; text-decoration: none; }
+.matched-in { margin: 0 0 0.5rem; }
+mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; }
