@@ -360,6 +360,17 @@ test.describe('top bar', () => {
   })
 })
 
+test.describe('unknown addresses', () => {
+  test('a mistyped link shows a Page not found screen instead of going home', async ({ page }) => {
+    await page.goto('/this-page-does-not-exist')
+    await expect(page.getByTestId('not-found')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+    await expect(page).toHaveURL(/this-page-does-not-exist/)
+    await page.goto('/records/1/nothing/here')
+    await expect(page.getByTestId('not-found')).toBeVisible()
+  })
+})
+
 test.describe('password checklist', () => {
   test('rules turn red or green as the password is typed', async ({ page }) => {
     await page.goto('/register')
