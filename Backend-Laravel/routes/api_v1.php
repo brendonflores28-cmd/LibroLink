@@ -19,8 +19,8 @@ Route::prefix('auth')->middleware('throttle:auth')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
 });
 
-// Protected routes: the auth:api middleware rejects requests without a valid token (401)
-Route::middleware(['auth:api', 'active', 'session.track', 'throttle:api'])->group(function () {
+// Protected routes: auth:sanctum accepts the cookie session of the React app or a Bearer token, and rejects everything else (401)
+Route::middleware(['auth:sanctum', 'active', 'session.track', 'throttle:api'])->group(function () {
     Route::prefix('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);

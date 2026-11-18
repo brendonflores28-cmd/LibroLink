@@ -13,7 +13,7 @@ class ActivityLogger
     {
         try {
             ActivityLog::create([
-                'user_id' => $userId ?? auth('api')->id(),
+                'user_id' => $userId ?? request()?->user()?->id,
                 'action' => $action,
                 'subject_type' => $subject?->getMorphClass(),
                 'subject_id' => $subject?->getKey(),
