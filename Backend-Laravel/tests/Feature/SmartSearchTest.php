@@ -20,9 +20,6 @@ class SmartSearchTest extends TestCase
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
         $this->app['auth']->forgetGuards();
-        foreach (['tymon.jwt', 'tymon.jwt.auth', 'tymon.jwt.parser'] as $id) {
-            $this->app->forgetInstance($id);
-        }
 
         return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
     }
