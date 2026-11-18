@@ -10,7 +10,7 @@ const USERS = {
 }
 const tokens = {}
 
-/** JWT for a role through the API (cached: the login endpoint allows only a few tries per minute). */
+/** Personal access token for a role through the API (cached: the login endpoint allows only a few tries per minute). */
 async function token(role) {
   if (!tokens[role]) {
     const ctx = await request.newContext()
@@ -36,10 +36,40 @@ async function api(role, method, path, data) {
   return { status: res.status(), body }
 }
 
-/** Opens a page already signed in as the role. */
+const APP = process.env.APP_URL || 'http://127.0.0.1:5173'
+const states = {}
+
+/**
+ * Signs a role in the way the React app does (Laravel Sanctum SPA authentication: CSRF cookie, then login with
+ * the X-XSRF-TOKEN header) and keeps the cookies. Cached: the login route allows only a few tries per minute.
+ */
+async function sessionState(browser, role) {
+  if (!states[role]) {
+    const context = await browser.newContext()
+    await context.request.get(`${APP}/sanctum/csrf-cookie`)
+    const xsrf = (await context.cookies()).find((c) => c.name === 'XSRF-TOKEN')
+    expect(xsrf, 'the CSRF cookie is set').toBeTruthy()
+    let res
+    for (let attempt = 0; attempt < 6; attempt += 1) { // the login route allows 5 tries a minute: wait if we are throttled
+      res = await context.request.post(`${APP}/api/v1/auth/login`, {
+        data: { email: USERS[role], password: PASSWORD },
+        headers: { Accept: 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(xsrf.value), Origin: APP, Referer: `${APP}/` },
+      })
+      if (res.status() !== 429) break
+      await new Promise((resolve) => setTimeout(resolve, 15_000))
+    }
+    expect(res.ok(), `login ${role}`).toBeTruthy()
+    expect((await res.json()).data.token_type).toBe('session')
+    states[role] = await context.storageState()
+    await context.close()
+  }
+  return states[role]
+}
+
+/** Opens a page already signed in as the role (with the session cookie, like a real visit). */
 async function open(browser, role, path = '/') {
-  const context = await browser.newContext()
-  await context.addInitScript((t) => { try { localStorage.setItem('librolink_token', t); localStorage.setItem('librolink_notice_seen', '1'); localStorage.setItem('librolink_tutorial_done', '1') } catch {} }, await token(role))
+  const context = await browser.newContext({ storageState: await sessionState(browser, role) })
+  await context.addInitScript(() => { try { localStorage.setItem('librolink_signed_in', '1'); localStorage.setItem('librolink_notice_seen', '1'); localStorage.setItem('librolink_tutorial_done', '1') } catch {} })
   const page = await context.newPage()
   const problems = []
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })

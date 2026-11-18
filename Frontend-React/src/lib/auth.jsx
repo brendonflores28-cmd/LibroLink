@@ -1,18 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { api, setUnauthorizedHandler, tokenStore } from './api'
+import { api, csrfCookie, sessionHint, setUnauthorizedHandler } from './api'
 import { toast } from './notify'
 
 const AuthContext = createContext(null)
-
-/** Reads the abilities the API wrote into the JWT at login. */
-function abilitiesFrom(token) {
-  try {
-    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-    return JSON.parse(atob(payload)).abilities || []
-  } catch {
-    return []
-  }
-}
 
 /** Where each role lands after login. */
 export const HOME_BY_ROLE = {
@@ -26,10 +16,10 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [abilities, setAbilities] = useState([])
   const [questions, setQuestions] = useState(null)
-  const [loading, setLoading] = useState(!!tokenStore.get())
+  const [loading, setLoading] = useState(sessionHint.get())
 
   const clear = useCallback(() => {
-    tokenStore.clear()
+    sessionHint.clear()
     setUser(null)
     setAbilities([])
   }, [])
@@ -37,33 +27,35 @@ export function AuthProvider({ children }) {
   const loadMe = useCallback(async () => {
     const res = await api('GET', '/auth/me')
     setUser(res.data)
-    setAbilities(abilitiesFrom(tokenStore.get() || ''))
+    setAbilities(res.data.abilities || [])
     return res.data
   }, [])
 
   useEffect(() => {
     setUnauthorizedHandler(clear)
-    if (tokenStore.get()) loadMe().catch(clear).finally(() => setLoading(false))
+    if (sessionHint.get()) loadMe().catch(clear).finally(() => setLoading(false))
   }, [clear, loadMe])
 
   async function login(email, password) {
-    const res = await api('POST', '/auth/login', { email, password })
-    tokenStore.set(res.data.access_token)
+    await csrfCookie()
+    await api('POST', '/auth/login', { email, password })
+    sessionHint.set()
     const me = await loadMe()
     toast(`Welcome back, ${me.name?.split(' ')[0] || 'there'}`)
     return me
   }
 
   async function register(form) {
-    const res = await api('POST', '/auth/register', form)
-    tokenStore.set(res.data.access_token)
+    await csrfCookie()
+    await api('POST', '/auth/register', form)
+    sessionHint.set()
     const me = await loadMe()
     toast('Your account is ready')
     return me
   }
 
   async function logout() {
-    try { await api('POST', '/auth/logout') } catch { /* token may already be invalid */ }
+    try { await api('POST', '/auth/logout') } catch { /* the session may already be over */ }
     clear()
     toast('You have been signed out', 'info')
   }

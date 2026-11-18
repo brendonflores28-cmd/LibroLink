@@ -1,7 +1,7 @@
 # LibroLink web (React + Vite)
 
 React 18, React Router, Axios. The Bearer token is kept in `localStorage`; the token abilities
-(read from the JWT) decide which buttons and pages a role sees.
+(returned by GET /auth/me) decide which buttons and pages a role sees.
 
 ```
 npm install

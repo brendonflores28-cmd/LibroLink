@@ -8,11 +8,10 @@ Only `web` is published. `api`, `nlp` and `db` stay on the private Docker networ
 ```
 cd Backend-Laravel
 php artisan key:generate --show      # APP_KEY
-php artisan jwt:secret --show        # JWT_SECRET (or use 64 random characters)
 ```
 
 Copy `.env.production.example` to `.env` in the repository root and fill every value:
-`APP_URL` (your https address), `APP_KEY`, `JWT_SECRET`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `NLP_SERVICE_KEY`.
+`APP_URL` (your https address), `APP_KEY`, `SANCTUM_STATEFUL_DOMAINS` (your domain, no https://), `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `NLP_SERVICE_KEY`.
 Use long random values. `GEMINI_API_KEY` is optional: without it ask-PDF quotes the matching passages.
 
 ## 2. Start
@@ -46,7 +45,7 @@ Uploaded PDFs live in the `pdfdata` volume, the search index in `nlpdata`, the d
 
 ## Security checklist (already built in)
 
-- Bearer JWT, 60 minute lifetime, token abilities per role, tokens can be revoked from the Sessions page.
+- Laravel Sanctum: the React app signs in with a cookie session (SPA authentication: CSRF cookie, then login); API clients such as Postman get a personal access token (Bearer, 120 minute lifetime). Abilities come from the user's role. Sessions can be ended from the Sessions page.
 - Login and register are limited to 5 tries per minute per e-mail and IP; the API to 120 requests per minute.
 - Passwords need 8+ characters with upper case, lower case and a number.
 - E-mail, role and status of other users are visible only to managers and librarians.

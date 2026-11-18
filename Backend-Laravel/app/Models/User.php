@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
+use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Http\Filters\V1\QueryFilter;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,10 +17,10 @@ use App\Permissions\V1\Abilities;
 
 #[Fillable(['name', 'email', 'password', 'is_manager', 'role', 'is_active', 'daily_question_limit'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements JWTSubject
+class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -55,39 +55,15 @@ class User extends Authenticatable implements JWTSubject
     }
 
     /**
-     * The value stored inside the token to identify the user (the user id).
-     */
-    public function getJWTIdentifier()
-    {
-        return $this->getKey();
-    }
-
-    /**
-     * Extra data stored in the token payload: the user's abilities.
-     * They are written into the JWT every time the user logs in.
-     */
-    public function getJWTCustomClaims()
-    {
-        return [
-            'abilities' => Abilities::getAbilities($this),
-        ];
-    }
-
-    /**
-     * Checks an ability stored in the current JWT, for example 'record:update'.
-     * Sanctum's own tokenCan() does not read JWT claims, so we implement it here.
+     * Checks an ability of this user's role, for example 'record:update'.
+     *
+     * The abilities come from the role (see Abilities::getAbilities), so they are the same whether the request
+     * is signed by a cookie session (the React app) or by a personal access token. Sanctum's own tokenCan()
+     * is not used on purpose: it says "yes" to everything for a cookie session.
      */
     public function tokenCan(string $ability): bool
     {
-        try {
-            // Read the "abilities" claim of the token sent with this request
-            $abilities = auth('api')->payload()->get('abilities') ?? [];
-        } catch (\Throwable $e) {
-            // No token, or an unreadable one: no abilities
-            return false;
-        }
-
-        return in_array($ability, $abilities, true);
+        return in_array($ability, Abilities::getAbilities($this), true);
     }
 
     /**
