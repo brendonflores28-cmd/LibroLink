@@ -1,0 +1,227 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ChatMessage;
+use App\Models\Record;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Ask-the-PDF without the Python service: the whole PDF text (with page labels) goes to Gemini together
+ * with the question and a strict prompt. Answers come only from the document; anything the document does
+ * not support is replaced by the fixed "not in this document" sentence.
+ *
+ * It is the fallback of RecordChatController when the NLP service is down (for example when the computer
+ * that runs it is switched off), so the public site keeps working on its own.
+ */
+class GeminiAnswerer
+{
+    /** (p. 3)  (p. 3, 6)  (p. 3, p. 6)  (pp. 3-5) */
+    private const CITE = '/\(\s*pp?\.?\s*\d+(?:\s*[,;\-–]\s*(?:pp?\.?\s*)?\d+)*\s*\)/i';
+
+    private const MAX_CHARS = 450000; // about 110k tokens: far below Gemini's context window
+
+    public function __construct(private readonly PdfPages $pages) {}
+
+    public function isConfigured(): bool
+    {
+        return (bool) config('services.gemini.key');
+    }
+
+    private function systemPrompt(): string
+    {
+        $fixed = ChatMessage::NOT_FOUND;
+
+        return <<<PROMPT
+You are a careful research assistant. You answer questions about ONE PDF document. The page-labelled text you are given is the ONLY source of facts.
+How to answer:
+- Understand what the user really asks, then answer it directly in your own clear words. Do not just copy sentences: explain, connect and summarize what the document says.
+- You may reason over the text: combine facts from several pages, compare them, and state what they imply (for example, describe the contribution of a person or of the study from the objectives, findings and conclusions). Say "the document suggests" when you infer rather than quote.
+- Every fact must come from the document. Never add outside knowledge, definitions, examples or opinions the document does not support. Copy numbers, names and terms exactly as written.
+- If the document only partly answers, answer the part it supports and say plainly what it does not state.
+- If the document contains nothing relevant, or the request is a greeting, small talk, math, a joke, a poem or any general-knowledge question not about this document, reply with exactly this sentence and nothing else: "{$fixed}"
+- After each statement cite its page as (p. N), using the page labels in the text.
+- Format: start with a one-sentence direct answer, then up to 5 short bullet points ("- ") if there is more to say. Plain text only, no bold or headings. Keep it under 160 words.
+PROMPT;
+    }
+
+    /**
+     * @param  array<int, array{question: string, answer: string}>  $history
+     * @return array{answer: string, sources: array, answered_by_llm: bool, found: bool}|null null when it cannot answer at all
+     */
+    public function answer(Record $record, string $question, array $history = []): ?array
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+
+        $pages = array_filter($this->pages->for($record), fn ($t) => trim($t) !== '');
+
+        if ($pages === []) {
+            return $this->refused('This PDF has no readable text yet, so I cannot answer from it.');
+        }
+
+        $document = $this->document($pages);
+        $prompt = $this->prompt($question, $history, $document);
+
+        $text = $this->generate($prompt);
+
+        if ($text === null) {
+            return null;
+        }
+
+        $text = $this->cleanCitations(trim($text), array_keys($pages));
+
+        if ($text === '' || trim($text) === ChatMessage::NOT_FOUND || ! $this->isSupported($text, $pages)) {
+            return $this->refused();
+        }
+
+        $cited = [];
+        preg_match_all(self::CITE, $text, $matches);
+        foreach ($matches[0] as $group) {
+            foreach (preg_split('/\D+/', $group, -1, PREG_SPLIT_NO_EMPTY) as $n) {
+                $cited[(int) $n] = true;
+            }
+        }
+        ksort($cited);
+
+        $sources = [];
+        foreach (array_keys($cited) as $n) {
+            if (isset($pages[$n])) {
+                $sources[] = ['page' => $n, 'text' => mb_substr($pages[$n], 0, 400), 'score' => 1.0];
+            }
+        }
+
+        return ['answer' => $text, 'sources' => $sources, 'answered_by_llm' => true, 'found' => true];
+    }
+
+    private function refused(string $message = ChatMessage::NOT_FOUND): array
+    {
+        return ['answer' => $message, 'sources' => [], 'answered_by_llm' => false, 'found' => false];
+    }
+
+    /** @param array<int, string> $pages */
+    private function document(array $pages): string
+    {
+        $out = '';
+        foreach ($pages as $n => $text) {
+            $chunk = "[Page {$n}]\n{$text}\n\n";
+            if (strlen($out) + strlen($chunk) > self::MAX_CHARS) {
+                break;
+            }
+            $out .= $chunk;
+        }
+
+        return $out;
+    }
+
+    private function prompt(string $question, array $history, string $document): string
+    {
+        $lines = [];
+        foreach (array_slice($history, -4) as $turn) {
+            $lines[] = 'Earlier question: '.($turn['question'] ?? '');
+            $lines[] = 'Earlier answer: '.($turn['answer'] ?? '');
+        }
+
+        return "Document text:\n\n{$document}\n".($lines ? implode("\n", $lines)."\n\n" : '')."Question: {$question}";
+    }
+
+    private function generate(string $prompt): ?string
+    {
+        $models = array_values(array_unique(array_filter([
+            config('services.gemini.model'),
+            ...(array) config('services.gemini.fallbacks'),
+        ])));
+
+        foreach ($models as $model) {
+            for ($attempt = 0; $attempt < 2; $attempt++) {
+                try {
+                    $response = Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
+                        ->timeout(60)
+                        ->acceptJson()
+                        ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
+                            'system_instruction' => ['parts' => [['text' => $this->systemPrompt()]]],
+                            'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+                            'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 1000, 'thinkingConfig' => ['thinkingBudget' => 0]],
+                        ]);
+
+                    if ($response->successful()) {
+                        $parts = $response->json('candidates.0.content.parts') ?? [];
+                        $text = trim(implode('', array_map(fn ($p) => $p['text'] ?? '', $parts)));
+
+                        return $text !== '' ? $text : null;
+                    }
+
+                    Log::warning('Gemini error', ['model' => $model, 'status' => $response->status()]);
+
+                    if ($attempt === 0 && in_array($response->status(), [429, 500, 503], true)) {
+                        usleep(1_500_000);
+
+                        continue;
+                    }
+
+                    break; // quota or unknown model: try the next model
+                } catch (Throwable $e) {
+                    Log::warning('Gemini unreachable: '.$e->getMessage());
+
+                    break;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Keep only citations of pages that exist in the PDF; drop a citation left empty. */
+    private function cleanCitations(string $answer, array $pageNumbers): string
+    {
+        $ok = array_flip($pageNumbers);
+
+        $out = preg_replace_callback(self::CITE, function ($m) use ($ok) {
+            $keep = [];
+            foreach (preg_split('/\D+/', $m[0], -1, PREG_SPLIT_NO_EMPTY) as $n) {
+                if (isset($ok[(int) $n])) {
+                    $keep[$n] = $n;
+                }
+            }
+
+            return $keep ? '(p. '.implode(', ', $keep).')' : '';
+        }, $answer);
+
+        return trim(preg_replace(['/[ \t]{2,}/', '/\s+([.,;])/'], [' ', '$1'], $out ?? $answer) ?? $answer);
+    }
+
+    /** The answer must rest on the document: every number appears in it, and most content words do too. */
+    private function isSupported(string $answer, array $pages): bool
+    {
+        $source = mb_strtolower(implode(' ', $pages));
+        $body = preg_replace(self::CITE, ' ', $answer) ?? $answer;
+
+        preg_match_all('/\d[\d.,]*\d|\d/', $body, $numbers);
+        foreach ($numbers[0] as $number) {
+            if (! str_contains($source, $number)) {
+                return false;
+            }
+        }
+
+        preg_match_all('/[a-z][a-z\-\']{3,}/i', mb_strtolower($body), $words);
+        $stop = array_flip(explode(' ', 'that this with from have been were their they which study document paper according also into than then there these those such does about between during after before because however therefore based shows show state states stated suggests suggest'));
+        $content = array_values(array_unique(array_filter($words[0], fn ($w) => ! isset($stop[$w]))));
+
+        if ($content === []) {
+            return false;
+        }
+
+        $found = 0;
+        foreach ($content as $w) {
+            $stem = strlen($w) > 5 ? substr($w, 0, -1) : $w;
+            if (str_contains($source, $stem)) {
+                $found++;
+            }
+        }
+
+        return $found / count($content) >= 0.5;
+    }
+}

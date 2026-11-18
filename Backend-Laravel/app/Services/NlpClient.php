@@ -20,6 +20,7 @@ class NlpClient
     {
         $request = Http::baseUrl(rtrim(config('services.nlp.url'), '/'))
             ->acceptJson()
+            ->connectTimeout(5) // a switched-off host must fail fast, so callers can fall back
             ->timeout($timeout ?? config('services.nlp.timeout'));
 
         if ($key = config('services.nlp.key')) {
