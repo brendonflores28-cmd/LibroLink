@@ -56,3 +56,11 @@ cd e2e             ; npm install ; npx playwright test      # needs the whole st
 cd nlp-service     ; .venv\Scripts\python eval\eval_search.py   # top-5 hit rate on 30 queries (service running)
 cd nlp-service     ; .venv\Scripts\python eval\eval_ask.py      # ask-PDF pass rate on the generated test PDF
 ```
+
+## Running without the NLP service
+
+The Python NLP service gives the best search and answers, but the site no longer depends on it. If it is switched off
+(for example when the computer that runs it is off), Ask-the-PDF reads the PDF text inside Laravel and asks Gemini directly
+with the same strict rules (answers only from the PDF, page citations, the fixed "I can't find an answer…" message).
+Set `GEMINI_API_KEY` in `Backend-Laravel/.env` to turn this on. Search falls back to keywords, and citations that were
+already extracted stay available. Scanned PDFs without a text layer still need the NLP service for OCR.
