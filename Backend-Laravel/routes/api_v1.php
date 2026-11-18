@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\RecordFileController;
 use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\AuthorsController;
 use App\Http\Controllers\Api\V1\RecordController;
+use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\UserRecordsController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,7 @@ Route::middleware(['auth:sanctum', 'active', 'session.track', 'throttle:api'])->
     // Full copy: upload (librarian), view, OCR text correction
     Route::post('records/{record}/file', [RecordFileController::class, 'store'])->middleware('throttle:uploads')->name('records.file.store');
     Route::get('records/{record}/file', [RecordFileController::class, 'show'])->name('records.file.show');
+    Route::get('records/{record}/download', [RecordFileController::class, 'download'])->name('records.download');
     Route::get('records/{record}/text', [RecordFileController::class, 'text'])->name('records.text.show');
     Route::put('records/{record}/text', [RecordFileController::class, 'updateText'])->name('records.text.update');
 
@@ -58,6 +60,11 @@ Route::middleware(['auth:sanctum', 'active', 'session.track', 'throttle:api'])->
     Route::delete('sessions/others', [SessionController::class, 'destroyOthers'])->name('sessions.others');
     Route::delete('sessions/{session}', [SessionController::class, 'destroy'])->name('sessions.destroy');
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+
+    // Settings: read global + own, change global (staff), save own preferences (anyone)
+    Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::put('settings/global', [SettingsController::class, 'updateGlobal'])->name('settings.global.update');
+    Route::put('settings/me', [SettingsController::class, 'updateMe'])->name('settings.me.update');
 
     // GET /records (list), GET /records/{record} (one record) and POST /records (create) and DELETE /records/{record}
     Route::apiResource('records', RecordController::class)->only(['index', 'show', 'store', 'destroy']);

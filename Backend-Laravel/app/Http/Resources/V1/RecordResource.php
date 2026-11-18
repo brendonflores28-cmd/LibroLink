@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -33,6 +34,9 @@ class RecordResource extends JsonResource
                 ),
                 'status' => $this->status,
                 'hasFullCopy' => $this->hasFullCopy(),
+                // May the current user download this record's full copy? True only when
+                // downloads are enabled globally and this user may open the full copy.
+                'canDownload' => Setting::allowDownload() && $this->fullCopyVisibleTo($request->user()),
                 'indexStatus' => $this->index_status,
                 'pubYear' => $this->pub_year,
                 // Why a search result matched: {matchedIn, snippet, page, highlights}
