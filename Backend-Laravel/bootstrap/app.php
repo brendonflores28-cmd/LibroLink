@@ -29,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum SPA authentication: requests from the React app's own domain get a cookie session and CSRF protection
         $middleware->statefulApi();
+        // There is no login page on the server (the React app has it): a visitor who is not signed in gets a 401, never a redirect
+        $middleware->redirectGuestsTo(fn () => null);
         $middleware->appendToGroup('api', \App\Http\Middleware\SecurityHeaders::class);
         $middleware->trustProxies(at: env('TRUSTED_PROXIES') ? explode(',', env('TRUSTED_PROXIES')) : null);
         $middleware->alias([

@@ -110,4 +110,11 @@ class SanctumAuthTest extends TestCase
 
         $this->assertSame(419, $response->getStatusCode());
     }
+
+    public function test_a_browser_visit_to_the_api_without_signing_in_is_a_401_not_a_500(): void
+    {
+        $this->get('/api/v1/records', ['Accept' => 'text/html'])
+            ->assertStatus(401)
+            ->assertJsonPath('errors.0.status', 401);
+    }
 }
