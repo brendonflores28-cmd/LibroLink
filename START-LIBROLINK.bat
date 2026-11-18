@@ -3,7 +3,7 @@ REM ============================================================
 REM  One click start for LibroLink: NLP service, Laravel API, React app.
 REM  Start Laragon (MySQL) first. First time only:
 REM    nlp-service\setup.bat   (Python packages, about 2 GB)
-REM    Backend-Laravel: composer install, copy .env.example to .env, php artisan key:generate, jwt:secret
+REM    Backend-Laravel: composer install, copy .env.example to .env, php artisan key:generate, php artisan migrate
 REM ============================================================
 cd /d "%~dp0"
 start "LibroLink NLP service (8001)" cmd /k "cd /d %~dp0nlp-service && start.bat"
