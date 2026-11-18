@@ -1,0 +1,36 @@
+Options -Indexes
+AddType text/javascript .mjs
+DirectoryIndex index.html index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Keep the Authorization header (Bearer token of API clients) for PHP
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # API requests and the Sanctum CSRF cookie go to Laravel
+    RewriteRule ^api/ index.php [L]
+    RewriteRule ^sanctum/ index.php [L]
+
+    # Real files and folders (the React build) are served as they are
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Addresses that are not a page of LibroLink get a real HTTP 404.
+    # The body is the React app (see ErrorDocument below), which shows its "Page not found" screen.
+    RewriteCond %{REQUEST_URI} !^/$
+    RewriteCond %{REQUEST_URI} !^/(login|register|search|records|my-records|authors|chats|holds|account|admin|terms|privacy|cookies)(/|$)
+    RewriteRule ^ - [R=404,L]
+
+    # Every page of the React app
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+ErrorDocument 404 /index.html
+
+# Never expose these
+<FilesMatch "^\.(env|git)">
+    Require all denied
+</FilesMatch>
