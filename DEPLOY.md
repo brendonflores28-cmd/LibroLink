@@ -1,47 +1,6 @@
 # Deploying LibroLink
 
-Stack: nginx + React build (`web`), Laravel API on PHP-FPM (`api`), Python NLP service (`nlp`), MySQL 8 (`db`).
-Only `web` is published. `api`, `nlp` and `db` stay on the private Docker network.
-
-## 1. Prepare secrets
-
-```
-cd Backend-Laravel
-php artisan key:generate --show      # APP_KEY
-```
-
-Copy `.env.production.example` to `.env` in the repository root and fill every value:
-`APP_URL` (your https address), `APP_KEY`, `SANCTUM_STATEFUL_DOMAINS` (your domain, no https://), `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `NLP_SERVICE_KEY`.
-Use long random values. `GEMINI_API_KEY` is optional: without it ask-PDF quotes the matching passages.
-
-## 2. Start
-
-```
-docker compose up -d --build
-```
-
-The API container runs `php artisan migrate --force` on every start (it never drops data).
-The first NLP start downloads the embedding model (about 90 MB).
-
-Put a TLS terminator in front of port 8080 (Caddy, Traefik, Cloudflare, or nginx with certbot) and forward
-`X-Forwarded-Proto: https`. Browsers should reach LibroLink only over HTTPS.
-
-## 3. First accounts
-
-Create the first manager from the API container, then log in and create the other accounts on the Users page:
-
-```
-docker compose exec api php artisan tinker --execute="App\Models\User::create(['name'=>'Library Manager','email'=>'you@school.edu','password'=>'ChangeMe123','is_manager'=>true]);"
-```
-
-Change that password immediately. Accounts that register themselves are students. A manager sets roles (student, faculty, librarian).
-
-## 4. Existing data
-
-To keep the data from a Laragon database, restore a dump into the `db` container
-(`docker compose exec -T db mysql -uroot -p"$DB_ROOT_PASSWORD" librolink < dump.sql`), then run
-`docker compose exec api php artisan records:reindex` so smart search knows every record.
-Uploaded PDFs live in the `pdfdata` volume, the search index in `nlpdata`, the database in `dbdata`. Back all three up.
+Stack: React build, Laravel API, Python NLP service, MySQL 8.
 
 ## Security checklist (already built in)
 
@@ -54,7 +13,7 @@ Uploaded PDFs live in the `pdfdata` volume, the search index in `nlpdata`, the d
 - `APP_DEBUG=false` in production, so errors never show file paths.
 - The NLP service refuses to start in production with the default key and is not exposed to the internet.
 
-## Running without Docker
+## Any other host
 
 Any host with PHP 8.3 (pdo_mysql, intl, zip), MySQL 8, Python 3.12 and Node 22 works:
 `composer install --no-dev`, set `APP_ENV=production` and `APP_DEBUG=false` in `Backend-Laravel/.env`,
