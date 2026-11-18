@@ -12,7 +12,7 @@ Status: Work in progress
 
 1. Start Laragon (MySQL, database `librolink_v3`).
 2. First time only: `nlp-service\setup.bat`, `cd Frontend-React && npm install`, and for the API
-   `composer install`, copy `.env.example` to `.env`, `php artisan key:generate`, `php artisan jwt:secret`, `php artisan migrate`.
+   `composer install`, copy `.env.example` to `.env`, `php artisan key:generate`, `php artisan migrate`.
 3. Double-click `START-LIBROLINK.bat`. It opens three windows and the browser:
    - NLP service  http://127.0.0.1:8001
    - Laravel API  http://127.0.0.1:8000/api/v1
