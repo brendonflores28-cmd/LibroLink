@@ -1,13 +1,16 @@
-// Axios client for the LibroLink Laravel API (v1). The Bearer token lives in localStorage.
+// Axios client for the LibroLink Laravel API (v1). Sign-in uses Laravel Sanctum SPA authentication:
+// a cookie session (HttpOnly, so scripts cannot read it) plus the XSRF-TOKEN cookie sent back as X-XSRF-TOKEN.
 import axios from 'axios'
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1'
-const TOKEN_KEY = 'librolink_token'
+// Same origin as the page: in development Vite forwards /api and /sanctum to Laravel, in production one web server serves both.
+const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1'
+const HINT_KEY = 'librolink_signed_in'
 
-export const tokenStore = {
-  get: () => { try { return localStorage.getItem(TOKEN_KEY) } catch { return null } },
-  set: (t) => { try { localStorage.setItem(TOKEN_KEY, t) } catch { /* private mode */ } },
-  clear: () => { try { localStorage.removeItem(TOKEN_KEY) } catch { /* private mode */ } },
+/** Only a hint that this browser has a session (no secret): it avoids a pointless 401 call to /auth/me for visitors. */
+export const sessionHint = {
+  get: () => { try { return localStorage.getItem(HINT_KEY) === '1' } catch { return false } },
+  set: () => { try { localStorage.setItem(HINT_KEY, '1') } catch { /* private mode */ } },
+  clear: () => { try { localStorage.removeItem(HINT_KEY) } catch { /* private mode */ } },
 }
 
 /** Error thrown for every failed request. errors = [{ status, message, source }] */
@@ -30,13 +33,15 @@ export class ApiError extends Error {
   }
 }
 
-const http = axios.create({ baseURL: BASE_URL, headers: { Accept: 'application/json' } })
-
-http.interceptors.request.use((config) => {
-  const token = tokenStore.get()
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
+const http = axios.create({
+  baseURL: BASE_URL,
+  withCredentials: true, // send the session cookie
+  withXSRFToken: true, // send the XSRF-TOKEN cookie as the X-XSRF-TOKEN header
+  headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
 })
+
+/** Asks Laravel for the CSRF cookie. Call it before login and register (Sanctum SPA authentication). */
+export const csrfCookie = () => axios.get(new URL('/sanctum/csrf-cookie', new URL(BASE_URL, window.location.href)).href, { withCredentials: true })
 
 let onUnauthorized = () => {}
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn }
@@ -55,11 +60,16 @@ async function toApiError(err, path) {
   return new ApiError(err.response.status, errors)
 }
 
-export async function api(method, path, body, config = {}) {
+export async function api(method, path, body, config = {}, retried = false) {
   try {
     const res = await http.request({ method, url: path, data: body, ...config })
     return res.data
   } catch (err) {
+    // 419 = the CSRF token expired: get a fresh cookie and try once more
+    if (err.response?.status === 419 && !retried) {
+      await csrfCookie()
+      return api(method, path, body, config, true)
+    }
     throw await toApiError(err, path)
   }
 }
@@ -73,7 +83,7 @@ export const upload = (path, formData, onProgress) => api('POST', path, formData
   onUploadProgress: (e) => e.total && onProgress?.(Math.round((e.loaded / e.total) * 100)),
 })
 
-/** Binary download used by the PDF viewer (sends the token, so the PDF is never public). */
+/** Binary download used by the PDF viewer (sends the session cookie, so the PDF is never public). */
 export async function fetchBytes(path) {
   const res = await api('GET', path, undefined, { responseType: 'arraybuffer', headers: { Accept: 'application/pdf' } })
   return new Uint8Array(res)
