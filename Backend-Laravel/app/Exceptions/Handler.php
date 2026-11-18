@@ -8,6 +8,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
@@ -29,6 +30,7 @@ class Handler extends ExceptionHandler
         NotFoundHttpException::class => 'handleNotFoundException',
         AuthenticationException::class => 'handleAuthenticationException',
         AuthorizationException::class => 'handleAuthorizationException',
+        TokenMismatchException::class => 'handleTokenMismatchException',
     ];
 
     public function render($request, Throwable $e)
@@ -96,6 +98,16 @@ class Handler extends ExceptionHandler
         return [[
             'status' => 403,
             'message' => $e->getMessage() ?: 'You are not authorized to perform this action.',
+            'source' => '',
+        ]];
+    }
+
+    // 419: the CSRF token of a cookie session is missing or old (the React app fetches a new cookie and tries again)
+    protected function handleTokenMismatchException(TokenMismatchException $e): array
+    {
+        return [[
+            'status' => 419,
+            'message' => 'CSRF token mismatch.',
             'source' => '',
         ]];
     }
