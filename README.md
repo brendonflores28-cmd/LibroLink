@@ -29,7 +29,7 @@ Test accounts (password `password`): `manager@manager.com` (manager), `librarian
 
 ## Deploy
 
-See [DEPLOY.md](DEPLOY.md) (Docker Compose, secrets, TLS, backups). Password rule for new accounts: 8+ characters with upper case, lower case and a number.
+See [DEPLOY.md](DEPLOY.md) (Hostinger shared hosting and other hosts, security checklist). Password rule for new accounts: 8+ characters with upper case, lower case and a number.
 
 ## How the main features behave
 
