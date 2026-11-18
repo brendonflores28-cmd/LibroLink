@@ -103,4 +103,11 @@ class SanctumAuthTest extends TestCase
         $this->assertFalse($student->tokenCan('record:update'));
         $this->assertTrue($librarian->tokenCan('record:update'));
     }
+
+    public function test_a_csrf_token_mismatch_is_answered_with_419_not_500(): void
+    {
+        $response = app(\App\Exceptions\Handler::class)->render(request(), new \Illuminate\Session\TokenMismatchException);
+
+        $this->assertSame(419, $response->getStatusCode());
+    }
 }
