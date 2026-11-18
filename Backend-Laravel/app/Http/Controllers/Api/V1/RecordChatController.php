@@ -8,6 +8,7 @@ use App\Models\ChatMessage;
 use App\Models\ChatSession;
 use App\Models\Record;
 use App\Services\ActivityLogger;
+use App\Services\GeminiAnswerer;
 use App\Services\NlpClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class RecordChatController extends APIController
      * @bodyParam question string required Example: What sampling method did they use?
      * @bodyParam sessionId integer Continue an earlier conversation. Example: 3
      */
-    public function ask(AskRecordRequest $request, Record $record, NlpClient $nlp): JsonResponse
+    public function ask(AskRecordRequest $request, Record $record, NlpClient $nlp, GeminiAnswerer $gemini): JsonResponse
     {
         $this->authorize('view', $record);
         $user = $request->user();
@@ -36,7 +37,10 @@ class RecordChatController extends APIController
             return $this->error('The assistant works only on papers whose full copy you can open.', 403);
         }
 
-        if ($record->index_status !== 'indexed') {
+        // Without the NLP service the answer is written straight from the PDF text, so a PDF is enough.
+        $canAnswerAlone = $gemini->isConfigured() && $record->hasFullCopy();
+
+        if ($record->index_status !== 'indexed' && ! $canAnswerAlone) {
             return $this->error('This paper is still being processed. Try again in a few minutes.', 409);
         }
 
@@ -60,7 +64,12 @@ class RecordChatController extends APIController
             ->values()
             ->all();
 
-        $result = $nlp->ask($record->id, $request->input('question'), $history);
+        $result = $record->index_status === 'indexed'
+            ? $nlp->ask($record->id, $request->input('question'), $history)
+            : null;
+
+        // The NLP service is off (or this paper is not indexed there): answer from the PDF text with Gemini.
+        $result ??= $canAnswerAlone ? $gemini->answer($record, $request->input('question'), $history) : null;
 
         if ($result === null) {
             return $this->error('The assistant is unavailable right now. Search and the viewer still work.', 503);

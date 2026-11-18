@@ -35,6 +35,13 @@ return [
         ],
     ],
 
+    // Used by Ask-the-PDF when the NLP service is not reachable (the site then answers on its own).
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
+        'fallbacks' => array_values(array_filter(array_map('trim', explode(',', (string) env('GEMINI_FALLBACK_MODELS', 'gemini-3.1-flash-lite,gemini-flash-latest'))))),
+    ],
+
     // LibroLink NLP service (Python FastAPI in ../nlp-service).
     'nlp' => [
         'url' => env('NLP_SERVICE_URL', 'http://127.0.0.1:8001'),
