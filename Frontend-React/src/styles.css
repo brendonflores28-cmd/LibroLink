@@ -447,3 +447,8 @@ mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; 
 .pw-level-2 .pw-label strong { color: #b54708; }
 .pw-level-3 .pw-label strong { color: #4d7c0f; }
 .pw-level-4 .pw-label strong { color: #157347; }
+
+/* 404 page */
+.not-found { text-align: center; }
+.not-found-code { font-family: var(--serif); font-size: clamp(4rem, 18vw, 7rem); line-height: 1; margin: 1rem 0 0; color: var(--gold, #d39b1c); font-weight: 700; }
+.not-found code { word-break: break-all; }

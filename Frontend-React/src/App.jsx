@@ -19,6 +19,7 @@ import Users from './pages/admin/Users'
 import Audit from './pages/admin/Audit'
 import Sessions from './pages/admin/Sessions'
 import { Cookies, Privacy, Terms } from './pages/Legal'
+import NotFound from './pages/NotFound'
 import CookieNotice from './components/CookieNotice'
 
 function Protected({ children }) {
@@ -64,7 +65,7 @@ export default function App() {
         <Route path="/admin/audit" element={<Needs role="manager"><Audit /></Needs>} />
         <Route path="/admin/sessions" element={<Needs role="manager"><Sessions /></Needs>} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
     <CookieNotice />
     </>
