@@ -38,7 +38,7 @@ Route::middleware(['auth:sanctum', 'active', 'session.track', 'throttle:api'])->
     // Full copy: upload (librarian), view, OCR text correction
     Route::post('records/{record}/file', [RecordFileController::class, 'store'])->middleware('throttle:uploads')->name('records.file.store');
     Route::get('records/{record}/file', [RecordFileController::class, 'show'])->name('records.file.show');
-    Route::get('records/{record}/download', [RecordFileController::class, 'download'])->name('records.download');
+    Route::get('records/{record}/download', [RecordFileController::class, 'download'])->middleware('throttle:30,1')->name('records.download');
     Route::get('records/{record}/text', [RecordFileController::class, 'text'])->name('records.text.show');
     Route::put('records/{record}/text', [RecordFileController::class, 'updateText'])->name('records.text.update');
 
