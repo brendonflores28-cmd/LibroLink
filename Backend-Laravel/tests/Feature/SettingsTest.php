@@ -17,13 +17,10 @@ class SettingsTest extends TestCase
 {
     use RefreshDatabase;
 
-    // The JWT guard caches the user between requests inside one test, so reset it every time.
+    // The auth guard caches the user between requests inside one test, so reset it every time.
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
         $this->app['auth']->forgetGuards();
-        foreach (['tymon.jwt', 'tymon.jwt.auth', 'tymon.jwt.parser'] as $id) {
-            $this->app->forgetInstance($id);
-        }
 
         return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
     }
@@ -207,5 +204,37 @@ class SettingsTest extends TestCase
 
         $this->getJson("/api/v1/records/{$record->id}", $authorHeaders)
             ->assertJsonPath('data.attributes.canDownload', true);
+    }
+
+    public function test_query_string_values_are_not_saved_as_preferences(): void
+    {
+        [, $headers] = $this->login();
+
+        // Send valid JSON in the body but also a ?theme=hacked query parameter.
+        // Only the JSON body must be persisted; the URL value must be ignored.
+        $this->putJson('/api/v1/settings/me?theme=hacked', ['lang' => 'en'], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.mine.lang', 'en');
+
+        $saved = $this->getJson('/api/v1/settings', $headers)->json('data.mine');
+        $this->assertArrayNotHasKey('theme', $saved);
+        $this->assertSame('en', $saved['lang']);
+    }
+
+    public function test_download_route_is_rate_limited_to_30_per_minute(): void
+    {
+        [, $student] = $this->login();
+        [$author] = $this->login(['role' => 'faculty']);
+        $record = $this->withPdf($author);
+
+        // Exhaust the 30-per-minute limit.
+        for ($i = 0; $i < 30; $i++) {
+            $this->get("/api/v1/records/{$record->id}/download", $student + ['Accept' => 'application/json'])
+                ->assertOk();
+        }
+
+        // The 31st request within the same minute must be rejected with 429.
+        $this->get("/api/v1/records/{$record->id}/download", $student + ['Accept' => 'application/json'])
+            ->assertStatus(429);
     }
 }
