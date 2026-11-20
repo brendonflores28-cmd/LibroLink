@@ -35,7 +35,7 @@ class UpdateUserSettingsRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            $input = $this->input();
+            $input = $this->json()->all();
 
             if (! is_array($input)) {
                 $validator->errors()->add('preferences', 'Preferences must be a JSON object.');
@@ -64,10 +64,11 @@ class UpdateUserSettingsRequest extends FormRequest
     }
 
     /**
-     * The validated preferences, as a flat associative array.
+     * The validated preferences, as a flat associative array read from the JSON body.
+     * Using json()->all() instead of input() excludes URL query parameters.
      */
     public function preferences(): array
     {
-        return $this->input() ?? [];
+        return $this->json()->all() ?? [];
     }
 }

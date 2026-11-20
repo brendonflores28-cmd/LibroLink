@@ -41,8 +41,9 @@ final class Abilities
     public const UpdateOwnSetting = 'setting:update-own';
 
     /**
-     * Returns the list of abilities a user receives. The list is written into the
-     * JWT at login, so the policies can read it without querying the database.
+     * Returns the list of abilities a user receives based on their role.
+     * The same list is used by tokenCan() for both cookie sessions and Bearer tokens,
+     * so the policies work consistently regardless of how the user signed in.
      */
     public static function getAbilities(User $user): array
     {

@@ -4,8 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A single setting row. A null user_id is a global (system-wide) setting; a
@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['user_id', 'key', 'value'])]
 class Setting extends Model
 {
-    use HasFactory;
 
     /**
      * Cached globals for the current request, so a list of records does not run a
@@ -51,14 +50,17 @@ class Setting extends Model
 
     /**
      * Replace all of a user's preferences with the given object (PUT semantics).
+     * Wrapped in a transaction so a failure cannot leave half the preferences saved.
      */
     public static function replaceForUser(User $user, array $preferences): void
     {
-        self::where('user_id', $user->id)->delete();
+        DB::transaction(function () use ($user, $preferences) {
+            self::where('user_id', $user->id)->delete();
 
-        foreach ($preferences as $key => $value) {
-            self::create(['user_id' => $user->id, 'key' => $key, 'value' => $value]);
-        }
+            foreach ($preferences as $key => $value) {
+                self::create(['user_id' => $user->id, 'key' => $key, 'value' => $value]);
+            }
+        });
     }
 
     /**

@@ -9,7 +9,7 @@ use App\Permissions\V1\Abilities;
 /**
  * Authorization rules for settings. Global settings may be changed only by staff
  * (librarians and managers); every signed-in user may save their own preferences.
- * The rules read the abilities stored in the user's JWT.
+ * Abilities come from the user's role (see Abilities::getAbilities).
  */
 class SettingPolicy
 {
