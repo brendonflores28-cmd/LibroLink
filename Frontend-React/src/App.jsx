@@ -15,6 +15,7 @@ import MyChats from './pages/MyChats'
 import MyRecords from './pages/MyRecords'
 import Holds from './pages/Holds'
 import Account from './pages/Account'
+import Settings from './pages/Settings'
 import Users from './pages/admin/Users'
 import Audit from './pages/admin/Audit'
 import Sessions from './pages/admin/Sessions'
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="/my-records" element={<Needs ability="record:own:create"><MyRecords /></Needs>} />
         <Route path="/holds" element={<Needs ability="hold:review" alt="hold:request"><Holds /></Needs>} />
         <Route path="/account" element={<Account />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/admin/users" element={<Needs role="manager"><Users /></Needs>} />
         <Route path="/admin/audit" element={<Needs role="manager"><Audit /></Needs>} />
         <Route path="/admin/sessions" element={<Needs role="manager"><Sessions /></Needs>} />
