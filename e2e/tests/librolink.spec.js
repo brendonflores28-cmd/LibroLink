@@ -47,6 +47,33 @@ test.describe('login', () => {
   })
 })
 
+test.describe('settings', () => {
+  for (const role of ['student', 'faculty', 'librarian', 'manager']) {
+    test(role + ' can save personal preferences', async ({ browser }) => {
+      const page = await open(browser, role, '/settings')
+      await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'My preferences' })).toBeVisible()
+      await expect(page.getByLabel('Appearance')).toBeVisible()
+      await expect(page.getByLabel('Records per page')).toBeVisible()
+      await expect(page.getByLabel('Allow downloads')).toHaveCount(['librarian', 'manager'].includes(role) ? 1 : 0)
+      await page.getByLabel('Appearance').selectOption('dark')
+      await page.getByLabel('Records per page').selectOption('25')
+      const savedResponse = page.waitForResponse((response) => response.url().endsWith('/api/v1/settings/me') && response.request().method() === 'PUT')
+      await page.getByRole('button', { name: 'Save preferences' }).click()
+      const response = await savedResponse
+      expect(response.status()).toBe(200)
+      expect(await response.json()).toMatchObject({ data: { mine: { theme: 'dark', recordsPerPage: 25 } } })
+      await expect(page.getByText('Preferences saved')).toBeVisible()
+      for (const width of [375, 768, 1280]) {
+        await page.setViewportSize({ width, height: 900 })
+        expect(await overflows(page), 'settings page overflow at ' + width + 'px').toBe(false)
+      }
+      expect(page.problems).toEqual([])
+      problems.push(...page.problems)
+    })
+  }
+})
+
 test.describe('faculty: records without a status field', () => {
   test('creates a record: no status field, published at once, visible in search', async ({ browser }) => {
     const page = await open(browser, 'faculty', '/records/new')
