@@ -58,7 +58,7 @@ export default function Viewer() {
             )}
           </div>
         </details>
-        <PdfViewer key={id} ref={viewer} recordId={id} startPage={startPage} viewerName={user.name} onAsk={() => setTab('ask')} />
+        <PdfViewer key={id} ref={viewer} recordId={id} canDownload={a.canDownload === true} startPage={startPage} viewerName={user.name} onAsk={() => setTab('ask')} />
       </section>
       <ChatPanel key={`chat-${id}`} recordId={id} indexStatus={a.indexStatus} onPage={(p) => { setTab('pdf'); setTimeout(() => viewer.current?.goTo(p), 0) }} />
       {citing && <CiteModal record={record} onClose={() => setCiting(false)} />}

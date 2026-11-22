@@ -1,18 +1,19 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import * as pdfjsLib from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { ChevronLeft, ChevronRight, Lock, Maximize2, MessageCircle, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Maximize2, MessageCircle, ZoomIn, ZoomOut } from 'lucide-react'
 import { fetchBytes } from '../lib/api'
+import { toast } from '../lib/notify'
 import ErrorBox from './ErrorBox'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 
 /**
- * Full-copy viewer (FR-08): renders pages with PDF.js on a canvas, with no
- * download button and a watermark carrying the viewer's name. Parents can
+ * Full-copy viewer (FR-08): renders pages with PDF.js on a canvas and a
+ * watermark carrying the viewer's name. Parents can
  * call ref.goTo(page) to jump to a page cited by the assistant (FR-10).
  */
-const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName, onAsk, startPage = 1 }, ref) {
+const PdfViewer = forwardRef(function PdfViewer({ recordId, canDownload = false, viewerName, onAsk, startPage = 1 }, ref) {
   const canvasRef = useRef(null)
   const stageRef = useRef(null)
   const [pdf, setPdf] = useState(null)
@@ -20,6 +21,7 @@ const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName, onAsk, s
   const [jump, setJump] = useState(String(startPage))
   const [scale, setScale] = useState(1.2)
   const [error, setError] = useState(null)
+  const [downloading, setDownloading] = useState(false)
   const renderTask = useRef(null)
 
   useImperativeHandle(ref, () => ({
@@ -103,6 +105,25 @@ const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName, onAsk, s
     else setJump(String(page))
   }
 
+  async function download() {
+    setDownloading(true)
+    try {
+      const bytes = await fetchBytes('/records/' + recordId + '/download')
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'record-' + recordId + '.pdf'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (err) {
+      toast(err.message || 'Download failed', 'error')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   if (error) return <ErrorBox error={error} />
 
   const stamp = `Viewed by ${viewerName} · MinSU · ${new Date().toLocaleDateString()}`
@@ -117,7 +138,7 @@ const PdfViewer = forwardRef(function PdfViewer({ recordId, viewerName, onAsk, s
         <button className="btn-ghost" onClick={() => setScale((s) => Math.min(3, s + 0.2))} aria-label="Zoom in"><ZoomIn size={16} /></button>
         <button className="btn-ghost" onClick={fitWidth} aria-label="Fit to width"><Maximize2 size={15} /> Fit</button>
         <span className="sep" />
-        <span className="muted"><Lock size={13} style={{ verticalAlign: '-2px' }} /> Download disabled</span>
+        {canDownload && <button className="btn-ghost viewer-download" onClick={download} disabled={downloading}><Download size={15} /> {downloading ? 'Downloading…' : 'Download'}</button>}
       </div>
       <div className="viewer-stage" ref={stageRef} onContextMenu={(e) => e.preventDefault()}>
         {!pdf && <p className="muted pad">Loading the full copy…</p>}
