@@ -37,7 +37,7 @@ class PdfPages
         }
 
         // The cache key changes when the file changes (size + time), so a replaced PDF is read again.
-        $key = sprintf('pdf-pages:%d:%d:%d', $record->id, $disk->size($record->file_path), $disk->lastModified($record->file_path));
+        $key = sprintf('pdf-pages-v2:%d:%d:%d', $record->id, $disk->size($record->file_path), $disk->lastModified($record->file_path));
 
         return Cache::remember($key, now()->addDays(30), function () use ($record, $disk) {
             $bytes = $disk->get($record->file_path);
