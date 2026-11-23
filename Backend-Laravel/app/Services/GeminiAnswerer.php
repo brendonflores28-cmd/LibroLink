@@ -68,8 +68,9 @@ PROMPT;
 
         $text = $this->generate($prompt);
 
+        // Every model is busy or over its quota: still give the reader the best-matching passages of the paper.
         if ($text === null) {
-            return null;
+            return $this->passageAnswer($pages, $question);
         }
 
         $text = $this->cleanCitations(trim($text), array_keys($pages));
@@ -95,6 +96,59 @@ PROMPT;
         }
 
         return ['answer' => $text, 'sources' => $sources, 'answered_by_llm' => true, 'found' => true];
+    }
+
+    private const GENERIC = '/\b(summar\w*|overview|about|main (finding|result|point)s?|finding|result|conclusion|method\w*|respondent\w*|participant\w*|objective\w*)\b/i';
+
+    private const STOP = 'the a an and or of to in on for with by from at is are was were be been this that these those what which who whom how why when where does did do it its as about study paper document used use';
+
+    /**
+     * Last resort when no model can answer: the sentences of the paper that share the most words with the question,
+     * each with its page. No text is invented; a question with no word in common (and not a general one) is refused.
+     *
+     * @param  array<int, string>  $pages
+     */
+    private function passageAnswer(array $pages, string $question): array
+    {
+        $stop = array_flip(explode(' ', self::STOP));
+        preg_match_all('/\p{L}[\p{L}\-]{2,}/u', mb_strtolower($question), $m);
+        $words = array_values(array_unique(array_filter($m[0], fn ($w) => ! isset($stop[$w]))));
+
+        $scored = [];
+        foreach ($pages as $n => $text) {
+            foreach (preg_split('/(?<=[.!?])\s+/u', preg_replace('/\s+/u', ' ', $text) ?? '') ?: [] as $sentence) {
+                $lower = mb_strtolower($sentence);
+                $hits = count(array_filter($words, fn ($w) => str_contains($lower, $w)));
+                if ($hits > 0 && mb_strlen($sentence) > 30) {
+                    $scored[] = ['page' => $n, 'text' => $sentence, 'hits' => $hits];
+                }
+            }
+        }
+
+        if ($scored === [] && preg_match(self::GENERIC, $question)) {
+            // a general question ("summarize this study"): the opening of the paper
+            foreach (array_slice($pages, 0, 2, true) as $n => $text) {
+                $scored[] = ['page' => $n, 'text' => mb_strimwidth(trim(preg_replace('/\s+/u', ' ', $text) ?? ''), 0, 600, '…'), 'hits' => 1];
+            }
+        }
+
+        if ($scored === []) {
+            return $this->refused();
+        }
+
+        usort($scored, fn ($a, $b) => [$b['hits'], $a['page']] <=> [$a['hits'], $b['page']]);
+        $top = array_slice($scored, 0, 3);
+        usort($top, fn ($a, $b) => $a['page'] <=> $b['page']);
+
+        $lines = array_map(fn ($p) => '- '.mb_strimwidth($p['text'], 0, 450, '…')." (p. {$p['page']})", $top);
+        $sources = array_map(fn ($p) => ['page' => $p['page'], 'text' => mb_substr($p['text'], 0, 400), 'score' => 0.5], $top);
+
+        return [
+            'answer' => "The AI assistant is busy right now, so here are the passages of the paper that best match your question:\n".implode("\n", $lines),
+            'sources' => $sources,
+            'answered_by_llm' => false,
+            'found' => true,
+        ];
     }
 
     private function refused(string $message = ChatMessage::NOT_FOUND): array
@@ -164,7 +218,7 @@ PROMPT;
 
                     Log::warning('Gemini error', ['model' => $model, 'status' => $response->status()]);
 
-                    if ($attempt === 0 && in_array($response->status(), [429, 500, 503], true)) {
+                    if ($attempt === 0 && in_array($response->status(), [500, 503], true)) {
                         usleep(1_500_000);
 
                         continue;
