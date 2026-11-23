@@ -14,7 +14,12 @@ use Throwable;
  * Text of a record's PDF, one string per page, read inside Laravel.
  *
  * Used when the Python NLP service is not reachable, so Ask-the-PDF can still work.
- * Scanned PDFs without a text layer give empty pages (only the NLP service can OCR them).
+ *
+ * Two sources, best first:
+ *  1. A clean copy of the text made by the NLP service (PyMuPDF, with OCR for scans), saved as
+ *     pages/<sha1 of the PDF>.json when the PDF was indexed (see cache()). It keeps the spaces between words.
+ *  2. The text that the PHP PDF reader finds. Some PDFs draw every letter on its own, and then the reader
+ *     returns words without spaces; scanned PDFs without a text layer give empty pages.
  */
 class PdfPages
 {
@@ -34,7 +39,46 @@ class PdfPages
         // The cache key changes when the file changes (size + time), so a replaced PDF is read again.
         $key = sprintf('pdf-pages:%d:%d:%d', $record->id, $disk->size($record->file_path), $disk->lastModified($record->file_path));
 
-        return Cache::remember($key, now()->addDays(30), fn () => $this->extract($disk->get($record->file_path)));
+        return Cache::remember($key, now()->addDays(30), function () use ($record, $disk) {
+            $bytes = $disk->get($record->file_path);
+            $clean = $this->cached(sha1($bytes));
+
+            return $clean ?: $this->extract($bytes);
+        });
+    }
+
+    /** The clean text saved for a PDF with this fingerprint, if there is one. @return array<int, string>|null */
+    public function cached(string $sha1): ?array
+    {
+        $disk = Storage::disk(config('librolink.records_disk'));
+        $path = "pages/{$sha1}.json";
+
+        if (! $disk->exists($path)) {
+            return null;
+        }
+
+        $data = json_decode((string) $disk->get($path), true);
+
+        if (! is_array($data) || $data === []) {
+            return null;
+        }
+
+        $pages = [];
+        foreach (array_values($data) as $i => $text) {
+            $pages[$i + 1] = (string) $text;
+        }
+
+        return $pages;
+    }
+
+    /** Saves the clean page texts of a PDF (called with the answer of the NLP service). @param  array<int, string>  $pages */
+    public function cache(string $pdfContents, array $pages): void
+    {
+        if ($pages === []) {
+            return;
+        }
+
+        Storage::disk(config('librolink.records_disk'))->put('pages/'.sha1($pdfContents).'.json', json_encode(array_values($pages), JSON_UNESCAPED_UNICODE));
     }
 
     /** @return array<int, string> */

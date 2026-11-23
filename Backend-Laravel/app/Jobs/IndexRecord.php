@@ -74,6 +74,12 @@ class IndexRecord implements ShouldQueue
         }
 
         // Bibliographic data read from the PDF's own title page (only a PDF has it).
+        // Keep a clean copy of the text (with its spaces) so Ask the PDF can still read it when the NLP service is off
+        if (! $basic && $record->file_path && $disk->exists($record->file_path)) {
+            $pages = $nlp->pages($record->id)['pages'] ?? [];
+            app(\App\Services\PdfPages::class)->cache($disk->get($record->file_path), is_array($pages) ? $pages : []);
+        }
+
         if (! $basic) {
             $citation = $result['citation'] ?? null;
             $record->citation_data = $record->file_path ? ($citation ?: null) : null;

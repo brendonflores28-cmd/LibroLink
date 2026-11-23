@@ -60,3 +60,34 @@ Artisan::command('records:reindex {--id=} {--missing}', function () {
     $this->newLine();
     $this->info("Indexed {$ids->count()} record(s).");
 })->purpose('Index records in the NLP service');
+
+/*
+| Save a clean copy of the text of every PDF (made by the NLP service, with the spaces between words), so that
+| Ask the PDF keeps reading good text when the NLP service is off. Needs the NLP service to be running.
+| The files are written to storage/app/private/pages and can be copied to the live server.
+*/
+Artisan::command('records:cache-pages {--id=}', function () {
+    $nlp = app(\App\Services\NlpClient::class);
+    $pdf = app(\App\Services\PdfPages::class);
+    $disk = \Illuminate\Support\Facades\Storage::disk(config('librolink.records_disk'));
+    $saved = 0;
+
+    Record::query()->whereNotNull('file_path')
+        ->when($this->option('id'), fn ($q, $id) => $q->whereKey($id))
+        ->each(function (Record $record) use ($nlp, $pdf, $disk, &$saved) {
+            if (! $disk->exists($record->file_path)) {
+                return;
+            }
+
+            $pages = $nlp->pages($record->id)['pages'] ?? [];
+
+            if (is_array($pages) && $pages !== []) {
+                $pdf->cache($disk->get($record->file_path), $pages);
+                $saved++;
+            } else {
+                $this->warn("No text from the NLP service for record {$record->id}");
+            }
+        });
+
+    $this->info("Saved the clean text of {$saved} PDF(s).");
+})->purpose('Save clean PDF text for Ask the PDF');

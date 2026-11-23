@@ -184,8 +184,12 @@ PROMPT;
 
     private function generate(string $prompt): ?string
     {
+        // The configured model first, then models that were answering when this list was written (they work even if the
+        // server still holds an older cached configuration), then the configured fallbacks.
         $models = array_values(array_unique(array_filter([
             config('services.gemini.model'),
+            'gemini-3.5-flash-lite',
+            'gemini-flash-lite-latest',
             ...(array) config('services.gemini.fallbacks'),
         ])));
 
