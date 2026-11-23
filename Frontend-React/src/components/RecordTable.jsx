@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, qs, STATUSES } from '../lib/api'
 import { ask, toast } from '../lib/notify'
 import { useAuth } from '../lib/auth'
+import { recordsPerPage } from '../lib/prefs'
 import ErrorBox from './ErrorBox'
 import Pagination from './Pagination'
 import StatusBadge from './StatusBadge'
@@ -37,7 +38,7 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
   const load = useCallback(() => {
     setLoading(true)
     const query = qs({
-      status, sort, page, perPage: 10, include: 'author',
+      status, sort, page, perPage: recordsPerPage(), include: 'author',
       title: titleFilter ? `*${titleFilter}*` : '',
     })
     api('GET', endpoint + query).then((r) => { setResult(r); setError(null) }).catch(setError).finally(() => setLoading(false))
