@@ -41,10 +41,10 @@ class GeminiFallbackTest extends TestCase
         return $out."trailer\n<< /Size ".(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF";
     }
 
-    private function setUpRecord(): array
+    private function setUpRecord(string $pdfText = 'Stratified random sampling was used with 120 respondents from three coastal barangays.'): array
     {
         Storage::fake('local');
-        Storage::disk('local')->put('records/x.pdf', $this->pdf('Stratified random sampling was used with 120 respondents from three coastal barangays.'));
+        Storage::disk('local')->put('records/x.pdf', $this->pdf($pdfText));
 
         $user = User::factory()->create();
         $record = Record::factory()->create(['user_id' => $user->id, 'status' => 'A', 'file_path' => 'records/x.pdf', 'index_status' => 'pending']);
@@ -92,6 +92,22 @@ class GeminiFallbackTest extends TestCase
             ->assertJsonPath('data.message.attributes.sources.0.page', 1)
             ->assertSee('Stratified random sampling', false)
             ->assertSee('busy right now', false);
+    }
+
+    public function test_the_clean_text_from_the_nlp_service_is_used_when_the_pdf_has_no_spaces(): void
+    {
+        config(['services.gemini.key' => 'test-key']);
+        // some PDFs draw every letter alone, and the PHP reader then returns the words glued together
+        [$record, $h] = $this->setUpRecord('Stratifiedrandomsamplingwasusedwith120respondentsfromthreecoastalbarangays.');
+        app(\App\Services\PdfPages::class)->cache(
+            Storage::disk('local')->get('records/x.pdf'),
+            [1 => 'Stratified random sampling was used with 120 respondents from three coastal barangays.']
+        );
+        Http::fake(['*' => Http::response(['error' => ['message' => 'quota']], 429)]);
+
+        $this->postJson("/api/v1/records/{$record->id}/ask", ['question' => 'What sampling was used?'], $h)
+            ->assertCreated()
+            ->assertSee('Stratified random sampling was used with 120 respondents', false);
     }
 
     public function test_a_general_question_gets_the_opening_of_the_paper_when_every_model_is_busy(): void
