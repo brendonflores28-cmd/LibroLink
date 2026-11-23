@@ -4,7 +4,7 @@ import SessionList from '../../components/SessionList'
 import ErrorBox from '../../components/ErrorBox'
 import Pagination from '../../components/Pagination'
 
-const EVENTS = ['login', 'logout', 'login_failed', 'register', 'end_session']
+const EVENTS = ['login', 'logout', 'login_failed', 'register', 'register_failed', 'end_session']
 
 /** Manager: session logs. Devices that are signed in, plus the history of sign-in events (moved here from the audit trail). */
 export default function Sessions() {

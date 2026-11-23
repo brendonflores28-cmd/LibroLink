@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Services\ActivityLogger;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -30,5 +32,16 @@ class RegisterUserRequest extends FormRequest
             // confirmed requires a matching password_confirmation field
             'password' => ['required', 'string', Password::min(8)->letters()->mixedCase()->numbers(), 'confirmed'],
         ];
+    }
+
+    /** A refused registration is written to the session logs (e-mail and the fields that failed, never the password). */
+    protected function failedValidation(Validator $validator): void
+    {
+        ActivityLogger::log('register_failed', details: [
+            'email' => (string) $this->input('email'),
+            'fields' => array_keys($validator->errors()->toArray()),
+        ]);
+
+        parent::failedValidation($validator);
     }
 }
