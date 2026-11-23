@@ -110,17 +110,18 @@ class GeminiFallbackTest extends TestCase
             ->assertSee('Stratified random sampling was used with 120 respondents', false);
     }
 
-    public function test_a_general_question_gets_the_opening_of_the_paper_when_every_model_is_busy(): void
+    public function test_a_general_question_gets_the_abstract_when_every_model_is_busy(): void
     {
         config(['services.gemini.key' => 'test-key']);
         [$record, $h] = $this->setUpRecord();
+        $record->update(['abstract' => 'This study used stratified random sampling with 120 respondents.']);
         Http::fake(['*' => Http::response(['error' => ['message' => 'quota']], 429)]);
 
         $this->postJson("/api/v1/records/{$record->id}/ask", ['question' => 'Summarize this study'], $h)
             ->assertCreated()
             ->assertJsonPath('data.message.attributes.found', true)
             ->assertJsonPath('data.message.attributes.answeredByLlm', false)
-            ->assertSee('Stratified random sampling', false);
+            ->assertSee('This study used stratified random sampling with 120 respondents.', false);
     }
 
     public function test_a_question_with_no_word_in_common_is_refused_when_every_model_is_busy(): void
