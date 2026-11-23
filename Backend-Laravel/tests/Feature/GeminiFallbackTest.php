@@ -79,6 +79,46 @@ class GeminiFallbackTest extends TestCase
         $this->assertStringNotContainsString('p. 9', ChatMessage::first()->answer);
     }
 
+    public function test_when_every_model_is_busy_the_best_matching_passages_are_returned(): void
+    {
+        config(['services.gemini.key' => 'test-key']);
+        [$record, $h] = $this->setUpRecord();
+        Http::fake(['*' => Http::response(['error' => ['message' => 'quota']], 429)]);
+
+        $this->postJson("/api/v1/records/{$record->id}/ask", ['question' => 'What sampling method was used?'], $h)
+            ->assertCreated()
+            ->assertJsonPath('data.message.attributes.found', true)
+            ->assertJsonPath('data.message.attributes.answeredByLlm', false)
+            ->assertJsonPath('data.message.attributes.sources.0.page', 1)
+            ->assertSee('Stratified random sampling', false)
+            ->assertSee('busy right now', false);
+    }
+
+    public function test_a_general_question_gets_the_opening_of_the_paper_when_every_model_is_busy(): void
+    {
+        config(['services.gemini.key' => 'test-key']);
+        [$record, $h] = $this->setUpRecord();
+        Http::fake(['*' => Http::response(['error' => ['message' => 'quota']], 429)]);
+
+        $this->postJson("/api/v1/records/{$record->id}/ask", ['question' => 'Summarize this study'], $h)
+            ->assertCreated()
+            ->assertJsonPath('data.message.attributes.found', true)
+            ->assertJsonPath('data.message.attributes.answeredByLlm', false)
+            ->assertSee('Stratified random sampling', false);
+    }
+
+    public function test_a_question_with_no_word_in_common_is_refused_when_every_model_is_busy(): void
+    {
+        config(['services.gemini.key' => 'test-key']);
+        [$record, $h] = $this->setUpRecord();
+        Http::fake(['*' => Http::response(['error' => ['message' => 'quota']], 429)]);
+
+        $this->postJson("/api/v1/records/{$record->id}/ask", ['question' => 'What is the capital of France?'], $h)
+            ->assertCreated()
+            ->assertJsonPath('data.message.attributes.found', false)
+            ->assertJsonPath('data.message.attributes.answer', ChatMessage::NOT_FOUND);
+    }
+
     public function test_the_fixed_message_comes_back_when_the_pdf_has_no_answer(): void
     {
         config(['services.gemini.key' => 'test-key']);
