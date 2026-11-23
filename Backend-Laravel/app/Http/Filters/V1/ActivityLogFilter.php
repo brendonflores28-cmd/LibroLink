@@ -21,7 +21,7 @@ class ActivityLogFilter extends QueryFilter
     /** group=session: sign-in events only (Session logs page). group=audit: everything except sign-in events (Audit trail page). */
     public function group(string $value): void
     {
-        $events = ['login', 'logout', 'login_failed', 'register', 'end_session'];
+        $events = ['login', 'logout', 'login_failed', 'register', 'register_failed', 'end_session'];
         $value === 'session' ? $this->builder->whereIn('action', $events) : $this->builder->whereNotIn('action', $events);
     }
 
