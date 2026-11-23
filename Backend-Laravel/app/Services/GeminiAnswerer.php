@@ -189,8 +189,8 @@ PROMPT;
             ...(array) config('services.gemini.fallbacks'),
         ])));
 
-        // Stay under the web server's own time limit: give up after about 45 seconds in total.
-        $deadline = microtime(true) + 45;
+        // Stay under the web server's own time limit: give up after about 28 seconds in total, so the passage answer still arrives before the gateway limit (60 s).
+        $deadline = microtime(true) + 28;
 
         foreach ($models as $model) {
             for ($attempt = 0; $attempt < 2; $attempt++) {
@@ -201,7 +201,7 @@ PROMPT;
 
                 try {
                     $response = Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-                        ->timeout(min(25, $left))
+                        ->timeout(min(14, $left))
                         ->acceptJson()
                         ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
                             'system_instruction' => ['parts' => [['text' => $this->systemPrompt()]]],
