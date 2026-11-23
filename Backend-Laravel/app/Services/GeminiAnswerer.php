@@ -70,7 +70,7 @@ PROMPT;
 
         // Every model is busy or over its quota: still give the reader the best-matching passages of the paper.
         if ($text === null) {
-            return $this->passageAnswer($pages, $question);
+            return $this->passageAnswer($pages, $question, $record);
         }
 
         $text = $this->cleanCitations(trim($text), array_keys($pages));
@@ -98,7 +98,7 @@ PROMPT;
         return ['answer' => $text, 'sources' => $sources, 'answered_by_llm' => true, 'found' => true];
     }
 
-    private const GENERIC = '/\b(summar\w*|overview|about|main (finding|result|point)s?|finding|result|conclusion|method\w*|respondent\w*|participant\w*|objective\w*)\b/i';
+    private const GENERIC = '/\b(summar\w*|overview|about this|main (finding|result|point)s?|findings?|results?|conclusions?)\b/i';
 
     private const STOP = 'the a an and or of to in on for with by from at is are was were be been this that these those what which who whom how why when where does did do it its as about study paper document used use';
 
@@ -108,11 +108,22 @@ PROMPT;
      *
      * @param  array<int, string>  $pages
      */
-    private function passageAnswer(array $pages, string $question): array
+    private function passageAnswer(array $pages, string $question, Record $record): array
     {
         $stop = array_flip(explode(' ', self::STOP));
         preg_match_all('/\p{L}[\p{L}\-]{2,}/u', mb_strtolower($question), $m);
         $words = array_values(array_unique(array_filter($m[0], fn ($w) => ! isset($stop[$w]))));
+
+        // A general question ("summarize this study", "main findings"): the abstract of the record is the best short answer.
+        $abstract = trim(preg_replace('/\s+/u', ' ', (string) ($record->abstract ?: $record->summary)) ?? '');
+        if ($abstract !== '' && preg_match(self::GENERIC, $question)) {
+            return [
+                'answer' => "The AI assistant is busy right now, so here is the abstract of this paper:\n".mb_strimwidth($abstract, 0, 1200, '…'),
+                'sources' => [],
+                'answered_by_llm' => false,
+                'found' => true,
+            ];
+        }
 
         $scored = [];
         foreach ($pages as $n => $text) {
@@ -182,6 +193,11 @@ PROMPT;
         return "Document text:\n\n{$document}\n".($lines ? implode("\n", $lines)."\n\n" : '')."Question: {$question}";
     }
 
+    /**
+     * Asks the models two at a time (at the same moment) and takes the first good answer in priority order.
+     * The free Gemini tier is often busy (503) or out of quota (429) for one model while another answers, so asking two
+     * together is faster and more reliable than asking one after the other. Two rounds at most, about 25 seconds.
+     */
     private function generate(string $prompt): ?string
     {
         // The configured model first, then models that were answering when this list was written (they work even if the
@@ -193,46 +209,45 @@ PROMPT;
             ...(array) config('services.gemini.fallbacks'),
         ])));
 
-        // Stay under the web server's own time limit: give up after about 28 seconds in total, so the passage answer still arrives before the gateway limit (60 s).
-        $deadline = microtime(true) + 28;
+        $payload = [
+            'system_instruction' => ['parts' => [['text' => $this->systemPrompt()]]],
+            'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+            'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 1000, 'thinkingConfig' => ['thinkingBudget' => 0]],
+        ];
+        $key = config('services.gemini.key');
+        $deadline = microtime(true) + 26; // the web server gives up at 60 s; the passage answer must still fit
 
-        foreach ($models as $model) {
-            for ($attempt = 0; $attempt < 2; $attempt++) {
-                $left = (int) floor($deadline - microtime(true));
-                if ($left < 5) {
-                    return null;
-                }
+        foreach (array_chunk($models, 2) as $group) {
+            $left = (int) floor($deadline - microtime(true));
+            if ($left < 4) {
+                break;
+            }
 
-                try {
-                    $response = Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-                        ->timeout(min(14, $left))
-                        ->acceptJson()
-                        ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
-                            'system_instruction' => ['parts' => [['text' => $this->systemPrompt()]]],
-                            'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
-                            'generationConfig' => ['temperature' => 0.2, 'maxOutputTokens' => 1000, 'thinkingConfig' => ['thinkingBudget' => 0]],
-                        ]);
-
-                    if ($response->successful()) {
-                        $parts = $response->json('candidates.0.content.parts') ?? [];
-                        $text = trim(implode('', array_map(fn ($p) => $p['text'] ?? '', $parts)));
-
-                        return $text !== '' ? $text : null;
+            try {
+                $responses = Http::pool(function ($pool) use ($group, $payload, $key, $left) {
+                    foreach ($group as $model) {
+                        $pool->as($model)->withHeaders(['x-goog-api-key' => $key])->acceptJson()->timeout(min(13, $left))
+                            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", $payload);
                     }
+                });
+            } catch (Throwable $e) {
+                Log::warning('Gemini unreachable: '.$e->getMessage());
 
-                    Log::warning('Gemini error', ['model' => $model, 'status' => $response->status()]);
+                continue;
+            }
 
-                    if ($attempt === 0 && in_array($response->status(), [500, 503], true)) {
-                        usleep(1_500_000);
+            foreach ($group as $model) {
+                $response = $responses[$model] ?? null;
 
-                        continue;
+                if ($response instanceof \Illuminate\Http\Client\Response && $response->successful()) {
+                    $parts = $response->json('candidates.0.content.parts') ?? [];
+                    $text = trim(implode('', array_map(fn ($p) => $p['text'] ?? '', $parts)));
+
+                    if ($text !== '') {
+                        return $text;
                     }
-
-                    break; // quota or unknown model: try the next model
-                } catch (Throwable $e) {
-                    Log::warning('Gemini unreachable: '.$e->getMessage());
-
-                    break;
+                } else {
+                    Log::warning('Gemini error', ['model' => $model, 'status' => $response instanceof \Illuminate\Http\Client\Response ? $response->status() : 'no answer']);
                 }
             }
         }
