@@ -64,10 +64,17 @@ test.describe('settings', () => {
       expect(response.status()).toBe(200)
       expect(await response.json()).toMatchObject({ data: { mine: { theme: 'dark', recordsPerPage: 25 } } })
       await expect(page.getByText('Preferences saved')).toBeVisible()
+      // the preferences really change the app: the dark theme is painted at once
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
       for (const width of [375, 768, 1280]) {
         await page.setViewportSize({ width, height: 900 })
         expect(await overflows(page), 'settings page overflow at ' + width + 'px').toBe(false)
       }
+      // put the account back to the defaults so the other tests see the light theme and 10 records per page
+      await page.getByLabel('Appearance').selectOption('light')
+      await page.getByLabel('Records per page').selectOption('10')
+      await page.getByRole('button', { name: 'Save preferences' }).click()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
       expect(page.problems).toEqual([])
       problems.push(...page.problems)
     })
