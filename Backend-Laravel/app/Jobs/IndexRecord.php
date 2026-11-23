@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Keyword;
 use App\Models\Record;
+use App\Services\BasicIndexer;
 use App\Services\NlpClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -48,6 +49,10 @@ class IndexRecord implements ShouldQueue
             ? $nlp->indexPdf($record->id, $disk->get($record->file_path), $record->title, $record->abstract, $authors)
             : $nlp->indexAbstract($record->id, $record->title, $record->abstract, $authors);
 
+        // The NLP service could not be reached: make simple keywords and a summary here, so the paper stays usable.
+        $basic = $result === null;
+        $result ??= app(BasicIndexer::class)->index($record);
+
         if ($result === null) {
             $record->forceFill(['index_status' => 'failed'])->save();
 
@@ -69,12 +74,14 @@ class IndexRecord implements ShouldQueue
         }
 
         // Bibliographic data read from the PDF's own title page (only a PDF has it).
-        $citation = $result['citation'] ?? null;
-        $record->citation_data = $record->file_path ? ($citation ?: null) : null;
-        $record->pub_year = isset($citation['year']['value']) ? (int) $citation['year']['value'] : null;
+        if (! $basic) {
+            $citation = $result['citation'] ?? null;
+            $record->citation_data = $record->file_path ? ($citation ?: null) : null;
+            $record->pub_year = isset($citation['year']['value']) ? (int) $citation['year']['value'] : null;
+        }
 
         $record->keywords()->sync($keywords);
-        $record->forceFill(['index_status' => 'indexed'])->save();
+        $record->forceFill(['index_status' => $basic ? 'basic' : 'indexed'])->save();
     }
 
     public function failed(): void

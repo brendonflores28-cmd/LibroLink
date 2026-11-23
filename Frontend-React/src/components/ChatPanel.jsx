@@ -132,7 +132,8 @@ export default function ChatPanel({ recordId, onPage, indexStatus }) {
     }
   }
 
-  const ready = indexStatus === 'indexed'
+  // "basic" = indexed inside Laravel while the NLP service was offline; the assistant still answers from the PDF
+  const ready = indexStatus === 'indexed' || indexStatus === 'basic'
   const left = questions ? Math.max(0, questions.limit - questions.usedToday) : null
 
   return (
