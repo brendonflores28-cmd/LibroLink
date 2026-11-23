@@ -8,7 +8,7 @@ use App\Permissions\V1\Abilities;
 
 /**
  * Authorization rules for records. Each method returns true (allowed) or false (denied).
- * The rules read the abilities stored in the user's JWT.
+ * The rules read the abilities that come from the user's role (see Abilities::getAbilities).
  */
 class RecordPolicy
 {

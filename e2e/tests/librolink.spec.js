@@ -478,6 +478,36 @@ test.describe('access holds', () => {
   })
 })
 
+test.describe('deleted records and audit export', () => {
+  test('a deleted record can be restored by the librarian', async ({ browser }) => {
+    const me = (await api('librarian', 'get', '/auth/me')).body.data.id
+    const title = `${UNIQUE} soft delete check`
+    const created = await api('librarian', 'post', '/records', { data: { attributes: { title, abstract: 'Deleted on purpose to test the restore.' }, relationships: { user: { data: { id: me } } } } })
+    const id = created.body.data.id
+    expect((await api('librarian', 'delete', `/records/${id}`)).status).toBe(200)
+    expect((await api('librarian', 'get', `/records/${id}`)).status).toBe(404)
+
+    const page = await open(browser, 'librarian', '/records?deleted=1')
+    await expect(page.getByRole('heading', { name: 'Deleted records' })).toBeVisible()
+    await page.getByRole('row').filter({ hasText: title }).getByRole('button', { name: 'Restore' }).click()
+    await expect(page.getByText('Record restored')).toBeVisible()
+    expect((await api('librarian', 'get', `/records/${id}`)).status).toBe(200)
+    expect((await api('student', 'get', '/records/trashed')).status).toBe(403)
+    await api('librarian', 'delete', `/records/${id}`)
+    problems.push(...page.problems)
+  })
+
+  test('the manager exports the audit trail and can print it', async ({ browser }) => {
+    const page = await open(browser, 'manager', '/admin/audit')
+    await expect(page.getByRole('button', { name: 'Print report' })).toBeVisible()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export CSV' }).click()
+    expect((await download).suggestedFilename()).toMatch(/^librolink-audit-trail-\d{4}-\d{2}-\d{2}\.csv$/)
+    await expect(page.getByText('Audit trail exported')).toBeVisible()
+    problems.push(...page.problems)
+  })
+})
+
 test.describe('layout at 375, 768 and 1280 px', () => {
   const pages = [
     ['student', '/search'],

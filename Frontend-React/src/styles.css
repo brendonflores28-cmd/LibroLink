@@ -530,3 +530,12 @@ mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; 
 [data-theme='dark'] .logo-name { color: #fff; }
 [data-theme='dark'] .viewer-nav { background: var(--surface); }
 [data-theme='dark'] .swal2-popup { background: var(--surface) !important; color: var(--ink) !important; }
+
+/* Printing a report (Audit trail > Print report): only the page content */
+@media print {
+  .topbar, .sidebar, .footer, .cookie, .no-print, .toolbar, .pagination, .nav-toggle, .swal2-container { display: none !important; }
+  body, .shell, main { background: #fff !important; color: #000 !important; }
+  .table-wrap { overflow: visible !important; }
+  .table th, .table td { border-bottom: 1px solid #999 !important; }
+  .stats > div { border: 1px solid #999 !important; }
+}

@@ -43,6 +43,7 @@ class RecordResource extends JsonResource
                 'match' => $this->when(isset($this->match), fn () => $this->match),
                 'matchScore' => $this->when(isset($this->match_score), fn () => round($this->match_score, 4)),
                 'createdAt' => $this->created_at,
+                'deletedAt' => $this->deleted_at,
                 'updatedAt' => $this->updated_at,
             ],
             // Related objects: for now only the id of the author

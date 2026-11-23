@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, qs } from '../../lib/api'
+import { api, qs, saveFile } from '../../lib/api'
+import { toast } from '../../lib/notify'
 import ErrorBox from '../../components/ErrorBox'
 import Pagination from '../../components/Pagination'
 
@@ -23,7 +24,19 @@ export default function Audit() {
 
   return (
     <div>
-      <h1>Audit trail</h1>
+      <div className="page-head">
+        <h1>Audit trail</h1>
+        <div className="row-actions no-print">
+          <button type="button" className="btn-ghost" onClick={() => window.print()}>Print report</button>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => saveFile('/activity-logs/export' + qs({ action }), `librolink-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`)
+              .then(() => toast('Audit trail exported'))
+              .catch(setError)}
+          >Export CSV</button>
+        </div>
+      </div>
       <ErrorBox error={error} />
       {report && (
         <div className="stats">

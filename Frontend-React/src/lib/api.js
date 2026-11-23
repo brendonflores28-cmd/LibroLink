@@ -89,6 +89,19 @@ export async function fetchBytes(path) {
   return new Uint8Array(res)
 }
 
+/** Saves a file from the API (for example the audit trail as CSV) through the browser's download. */
+export async function saveFile(path, filename, accept = 'text/csv') {
+  const res = await api('GET', path, undefined, { responseType: 'arraybuffer', headers: { Accept: accept } })
+  const url = URL.createObjectURL(new Blob([res], { type: accept }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 /** { a: 1, b: '' } -> "?a=1" (empty values dropped). */
 export function qs(params) {
   const s = new URLSearchParams(

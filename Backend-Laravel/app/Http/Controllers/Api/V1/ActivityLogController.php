@@ -6,6 +6,7 @@ use App\Http\Filters\V1\ActivityLogFilter;
 use App\Http\Resources\V1\ActivityLogResource;
 use App\Models\ActivityLog;
 use App\Models\Record;
+use App\Services\ActivityLogger;
 use App\Permissions\V1\Abilities;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,44 @@ class ActivityLogController extends APIController
         return ActivityLogResource::collection(
             ActivityLog::with('user')->filter($filters)->latest('created_at')->paginate($this->perPage())->withQueryString()
         );
+    }
+
+    /**
+     * Export the audit trail (CSV)
+     *
+     * Same filters as the list, but every matching row (up to 5,000) as a CSV file for printing or a spreadsheet.
+     *
+     * @queryParam action string Example: search,ask
+     * @queryParam createdAt string A day or "from,to". Example: 2026-10-01,2026-10-31
+     */
+    public function export(Request $request, ActivityLogFilter $filters)
+    {
+        if (! $request->user()->tokenCan(Abilities::ViewReports)) {
+            return $this->notAuthorized();
+        }
+
+        ActivityLogger::log('export_audit');
+
+        $logs = ActivityLog::with('user')->filter($filters)->latest('created_at')->limit(5000)->get();
+
+        return response()->streamDownload(function () use ($logs) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Time', 'User', 'Action', 'Record or account', 'IP address', 'Details']);
+
+            foreach ($logs as $log) {
+                fputcsv($out, [
+                    $log->created_at?->toDateTimeString(),
+                    $log->user?->name ?? 'guest',
+                    $log->action,
+                    $log->subject_type ? class_basename($log->subject_type).' #'.$log->subject_id : '',
+                    $log->ip_address,
+                    // a leading = + - @ would be run as a formula by a spreadsheet, so it is defused
+                    preg_replace('/^([=+\-@])/', "'$1", json_encode($log->details, JSON_UNESCAPED_UNICODE) ?: ''),
+                ]);
+            }
+
+            fclose($out);
+        }, 'librolink-audit-trail-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

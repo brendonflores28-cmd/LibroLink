@@ -35,14 +35,20 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
   const page = Number(params.get('page') || 1)
   const titleFilter = params.get('title') || ''
 
+  // Librarians and managers can look at the deleted records and restore them (soft delete)
+  const canRestore = endpoint === '/records' && can('record:delete')
+  const showDeleted = canRestore && params.get('deleted') === '1'
+
   const load = useCallback(() => {
     setLoading(true)
-    const query = qs({
-      status, sort, page, perPage: recordsPerPage(), include: 'author',
-      title: titleFilter ? `*${titleFilter}*` : '',
-    })
-    api('GET', endpoint + query).then((r) => { setResult(r); setError(null) }).catch(setError).finally(() => setLoading(false))
-  }, [endpoint, status, sort, page, titleFilter])
+    const query = showDeleted
+      ? qs({ page, perPage: recordsPerPage() })
+      : qs({
+        status, sort, page, perPage: recordsPerPage(), include: 'author',
+        title: titleFilter ? `*${titleFilter}*` : '',
+      })
+    api('GET', (showDeleted ? '/records/trashed' : endpoint) + query).then((r) => { setResult(r); setError(null) }).catch(setError).finally(() => setLoading(false))
+  }, [endpoint, status, sort, page, titleFilter, showDeleted])
 
   useEffect(load, [load])
 
@@ -51,6 +57,16 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
     Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)))
     if (!('page' in changes)) next.delete('page')
     setParams(next)
+  }
+
+  async function restore(record) {
+    try {
+      await api('POST', `/records/${record.id}/restore`)
+      toast('Record restored')
+      load()
+    } catch (e) {
+      setError(e)
+    }
   }
 
   async function remove(record) {
@@ -67,10 +83,15 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
   return (
     <div>
       <div className="page-head">
-        <h1>{title}</h1>
-        {showNew && (can('record:create') || can('record:own:create')) && <Link className="btn" to="/records/new">New record</Link>}
+        <h1>{showDeleted ? 'Deleted records' : title}</h1>
+        {canRestore && (
+          <button type="button" className="btn-ghost" onClick={() => update({ deleted: showDeleted ? '' : '1' })}>
+            {showDeleted ? 'Back to records' : 'Deleted records'}
+          </button>
+        )}
+        {!showDeleted && showNew && (can('record:create') || can('record:own:create')) && <Link className="btn" to="/records/new">New record</Link>}
       </div>
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); update({ title: titleInput.trim() }) }}>
+      {!showDeleted && <form className="toolbar" onSubmit={(e) => { e.preventDefault(); update({ title: titleInput.trim() }) }}>
         <input value={titleInput} onChange={(e) => setTitleInput(e.target.value)} placeholder="Filter by title" aria-label="Filter by title" />
         {staff && (
           <select value={status} onChange={(e) => update({ status: e.target.value })} aria-label="Status filter">
@@ -83,7 +104,7 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
         </select>
         <button className="btn-ghost">Apply</button>
         {(status || titleFilter) && <button type="button" className="btn-link" onClick={() => { setTitleInput(''); setParams({}) }}>Clear</button>}
-      </form>
+      </form>}
       <ErrorBox error={error} />
       <div className="table-wrap" aria-busy={loading}>
         <table className="table">
@@ -96,8 +117,14 @@ export default function RecordTable({ endpoint = '/records', title = 'Records', 
                 {staff && <td><StatusBadge status={r.attributes.status} /></td>}
                 <td className="nowrap">{new Date(r.attributes.createdAt).toLocaleDateString()}</td>
                 <td className="row-actions">
-                  {canEditRecord(r) && <Link className="btn-small btn-ghost" to={`/records/${r.id}/edit`}>Edit</Link>}
-                  {canDeleteRecord(r) && <button className="btn-small btn-danger" onClick={() => remove(r)}>Delete</button>}
+                  {showDeleted
+                    ? <button className="btn-small" onClick={() => restore(r)}>Restore</button>
+                    : (
+                      <>
+                        {canEditRecord(r) && <Link className="btn-small btn-ghost" to={`/records/${r.id}/edit`}>Edit</Link>}
+                        {canDeleteRecord(r) && <button className="btn-small btn-danger" onClick={() => remove(r)}>Delete</button>}
+                      </>
+                    )}
                 </td>
               </tr>
             ))}
