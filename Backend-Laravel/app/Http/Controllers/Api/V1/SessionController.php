@@ -22,6 +22,7 @@ class SessionController extends APIController
      * List sessions
      *
      * @queryParam active boolean Only sessions still signed in. Example: 1
+     * @queryParam status string active or ended. Example: ended
      * @queryParam user integer Librarian only: one user's sessions. Example: 3
      */
     public function index(Request $request): AnonymousResourceCollection
@@ -37,8 +38,10 @@ class SessionController extends APIController
             $query->where('user_id', $me->id);
         }
 
-        if ($request->boolean('active')) {
+        if ($request->boolean('active') || $request->query('status') === 'active') {
             $query->active();
+        } elseif ($request->query('status') === 'ended') {
+            $query->whereNotIn('id', UserSession::active()->select('id'));
         }
 
         return UserSessionResource::collection($query->paginate($this->perPage())->withQueryString());

@@ -59,6 +59,18 @@ class ArchiveAndExportTest extends TestCase
         $this->assertSoftDeleted('records', ['id' => $record->id]);
     }
 
+    public function test_sign_in_events_are_in_the_session_group_and_not_in_the_audit_group(): void
+    {
+        [, $manager] = $this->login(['is_manager' => true]);
+
+        $session = collect($this->getJson('/api/v1/activity-logs?group=session', $manager)->assertOk()->json('data'))->pluck('attributes.action');
+        $audit = collect($this->getJson('/api/v1/activity-logs?group=audit', $manager)->assertOk()->json('data'))->pluck('attributes.action');
+
+        $this->assertTrue($session->contains('login'));
+        $this->assertFalse($audit->contains('login'));
+        $this->assertTrue($session->every(fn ($a) => in_array($a, ['login', 'logout', 'login_failed', 'register', 'end_session'])));
+    }
+
     public function test_the_manager_can_export_the_audit_trail_as_csv_and_others_cannot(): void
     {
         [, $manager] = $this->login(['is_manager' => true]);
