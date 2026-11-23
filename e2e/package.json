@@ -2,6 +2,9 @@
   "name": "librolink-e2e",
   "private": true,
   "version": "1.0.0",
-  "scripts": { "test": "playwright test" },
+  "scripts": {
+    "pretest": "..\\nlp-service\\.venv\\Scripts\\python make-pdf.py",
+    "test": "playwright test"
+  },
   "devDependencies": { "@playwright/test": "1.58.0" }
 }
