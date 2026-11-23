@@ -4,7 +4,7 @@ import { toast } from '../../lib/notify'
 import ErrorBox from '../../components/ErrorBox'
 import Pagination from '../../components/Pagination'
 
-const ACTIONS = ['login', 'logout', 'login_failed', 'register', 'search', 'view_record', 'create_record', 'update_record', 'delete_record', 'upload_pdf', 'view_full_copy', 'ask', 'cite', 'request_hold', 'review_hold', 'end_session']
+const ACTIONS = ['search', 'view_record', 'create_record', 'update_record', 'delete_record', 'upload_pdf', 'view_full_copy', 'ask', 'cite', 'request_hold', 'review_hold']
 
 /** Manager: audit trail (activity log) and usage report. */
 export default function Audit() {
@@ -19,7 +19,7 @@ export default function Audit() {
   }, [])
 
   useEffect(() => {
-    api('GET', '/activity-logs' + qs({ action, page, perPage: 15 })).then(setLogs).catch(setError)
+    api('GET', '/activity-logs' + qs({ group: 'audit', action, page, perPage: 15 })).then(setLogs).catch(setError)
   }, [action, page])
 
   return (
@@ -31,7 +31,7 @@ export default function Audit() {
           <button
             type="button"
             className="btn-ghost"
-            onClick={() => saveFile('/activity-logs/export' + qs({ action }), `librolink-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`)
+            onClick={() => saveFile('/activity-logs/export' + qs({ group: 'audit', action }), `librolink-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`)
               .then(() => toast('Audit trail exported'))
               .catch(setError)}
           >Export CSV</button>

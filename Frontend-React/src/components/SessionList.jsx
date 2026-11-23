@@ -8,14 +8,14 @@ const when = (d) => (d ? new Date(d).toLocaleString() : '—')
 
 /** Session management table, used on My account and on the librarian's Sessions page. */
 export default function SessionList({ all = false }) {
-  const [activeOnly, setActiveOnly] = useState(true)
+  const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
 
   const load = useCallback(() => {
-    api('GET', '/sessions' + qs({ active: activeOnly ? 1 : '', page, perPage: 15 })).then(setResult).catch(setError)
-  }, [activeOnly, page])
+    api('GET', '/sessions' + qs({ status, page, perPage: 15 })).then(setResult).catch(setError)
+  }, [status, page])
 
   useEffect(() => { load() }, [load])
 
@@ -40,7 +40,11 @@ export default function SessionList({ all = false }) {
   return (
     <div>
       <div className="toolbar">
-        <label className="check"><input type="checkbox" checked={activeOnly} onChange={(e) => { setPage(1); setActiveOnly(e.target.checked) }} /> Signed-in sessions only</label>
+        <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }} aria-label="Session filter">
+          <option value="">All sessions</option>
+          <option value="active">Signed in</option>
+          <option value="ended">Signed out or expired</option>
+        </select>
         {!all && <button className="btn-ghost" onClick={endOthers}>Sign out of other devices</button>}
       </div>
       <ErrorBox error={error} />

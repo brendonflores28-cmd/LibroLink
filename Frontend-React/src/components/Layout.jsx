@@ -26,7 +26,7 @@ function links({ role, can }) {
     (can('hold:request') || can('hold:review')) && { to: '/holds', label: 'Access Holds', icon: Lock },
     role === 'manager' && { to: '/admin/users', label: 'Users', icon: UserCog, group: 'Manager', tour: 'nav-role' },
     role === 'manager' && { to: '/admin/audit', label: 'Audit Trail', icon: ClipboardList },
-    role === 'manager' && { to: '/admin/sessions', label: 'Sessions', icon: ShieldCheck },
+    role === 'manager' && { to: '/admin/sessions', label: 'Session Logs', icon: ShieldCheck },
   ].filter(Boolean)
 }
 
