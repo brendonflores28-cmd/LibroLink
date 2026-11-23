@@ -547,3 +547,35 @@ mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; 
 }
 button, .btn, .btn-small, .btn-ghost, .btn-danger, .icon-btn, .msg-btn, .chip-btn, .pdf-link, .mainnav a, .swal2-styled { border-radius: 10px; }
 .avatar { border-radius: 50%; }
+
+/* Book design: LibroLink = "libro" (Spanish/Italian for book). Parchment paper, serif text, a leather-bound spine
+   on every page of content, gold ruling under headings, and a ribbon on the active menu item. */
+:root:not([data-theme='dark']) {
+  --bg: #efe4cc;
+  --surface: #fffaf0;
+  --panel: #f6ecd6;
+  --line: #dccfae;
+  --chip: #eadfc4;
+  --navy-soft: #efe3c6;
+  --ink: #2b2118;
+  --ink-soft: #6b5a45;
+  --shadow: 0 1px 0 rgba(120, 90, 40, 0.15), 0 6px 16px rgba(90, 60, 20, 0.12);
+}
+body { font-family: var(--serif); }
+.table th, button, .btn, input, select, textarea, .topbar, .sidebar a, .stats span, .muted { font-family: var(--sans); }
+h1, h2, h3 { font-family: var(--serif); }
+h1 { padding-bottom: 0.35rem; border-bottom: 2px solid var(--gold); display: inline-block; }
+.panel, .stats div, .table-wrap {
+  border-left: 5px solid var(--navy);
+  box-shadow: var(--shadow), inset 12px 0 14px -14px rgba(60, 40, 10, 0.35);
+  background-image: linear-gradient(to right, rgba(120, 90, 40, 0.07), transparent 14px);
+}
+.table-wrap { border-left-width: 5px; }
+.table th { background: var(--panel); border-bottom: 2px solid var(--gold); }
+.table tbody tr:hover { background: var(--panel); }
+:root:not([data-theme='dark']) .topbar { background: #3b2a1a; border-bottom: 3px solid var(--gold); }
+:root:not([data-theme='dark']) .sidebar { background: #f6ecd6; border-right: 3px double var(--line); }
+.sidebar a.active { background: var(--navy-soft); box-shadow: inset 4px 0 0 var(--gold); }
+.stats strong { font-family: var(--serif); }
+.stats div { border-top: 3px solid var(--gold); }
+@media print { .panel, .stats div, .table-wrap { background-image: none !important; box-shadow: none !important; } }
