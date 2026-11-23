@@ -448,6 +448,29 @@ mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; 
 .pw-level-3 .pw-label strong { color: #4d7c0f; }
 .pw-level-4 .pw-label strong { color: #157347; }
 
+/* ----- account settings ----- */
+.settings-page { width: 100%; }
+.settings-page > .page-head { margin-bottom: 1.25rem; }
+.settings-page .eyebrow { color: var(--gold); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; margin: 0 0 0.25rem; }
+.settings-page h1 { margin-bottom: 0.25rem; }
+.settings-page .page-head p:last-child { margin-bottom: 0; }
+.settings-card { padding: 1.25rem clamp(1rem, 3vw, 1.5rem); }
+.settings-card-head { display: flex; align-items: flex-start; gap: 0.85rem; margin-bottom: 1.25rem; }
+.settings-card-head h2 { margin: 0 0 0.15rem; font-size: 1.1rem; }
+.settings-card-head p { margin: 0; }
+.settings-icon { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; flex: none; border-radius: 10px; color: var(--navy); background: var(--navy-soft); }
+.settings-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.settings-form label { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; font-weight: 600; }
+.settings-form select { width: 100%; min-width: 0; }
+.settings-form small, .settings-toggle small { font-weight: 400; line-height: 1.45; }
+.settings-save { justify-self: start; align-self: end; }
+.settings-toggle { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; cursor: pointer; }
+.settings-toggle-copy { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.settings-toggle input { width: 2.8rem; height: 1.5rem; flex: none; accent-color: var(--navy); cursor: pointer; }
+@media (max-width: 600px) {
+  .settings-form { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* 404 page */
 .not-found { text-align: center; }
 .not-found-code { font-family: var(--serif); font-size: clamp(4rem, 18vw, 7rem); line-height: 1; margin: 1rem 0 0; color: var(--gold, #d39b1c); font-weight: 700; }

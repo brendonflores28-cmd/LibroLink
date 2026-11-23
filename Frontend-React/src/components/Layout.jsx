@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  BookOpen, ClipboardList, FileText, Home, Library, Lock, LogOut, Menu, MessageSquare, Search, ShieldCheck, UserCog, UserRound, Users, X,
+  BookOpen, ClipboardList, FileText, Home, Library, Lock, LogOut, Menu, MessageSquare, Search, Settings, ShieldCheck, UserCog, UserRound, Users, X,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { ROLE_LABELS } from '../lib/api'
@@ -21,6 +21,7 @@ function links({ role, can }) {
     { to: '/records', label: 'Records', icon: Library, tour: role === 'librarian' ? 'nav-role' : undefined },
     { to: '/authors', label: 'Authors', icon: Users },
     { to: '/chats', label: 'My Chats', icon: MessageSquare },
+    { to: '/settings', label: 'Settings', icon: Settings },
     can('record:own:create') && { to: '/my-records', label: role === 'faculty' ? 'My Publications' : 'My Records', icon: FileText, tour: 'nav-role' },
     (can('hold:request') || can('hold:review')) && { to: '/holds', label: 'Access Holds', icon: Lock },
     role === 'manager' && { to: '/admin/users', label: 'Users', icon: UserCog, group: 'Manager', tour: 'nav-role' },
