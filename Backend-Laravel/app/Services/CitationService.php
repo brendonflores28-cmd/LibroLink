@@ -45,9 +45,11 @@ class CitationService
         $data = $record->citation_data;
 
         if (empty($data)) {
-            return $this->unavailable($record->index_status === 'failed'
-                ? 'The PDF could not be read, so no citation can be built.'
-                : 'The PDF has not been read yet. Try again in a few minutes.');
+            return $this->unavailable(match ($record->index_status) {
+                'failed' => 'The PDF could not be read, so no citation can be built.',
+                'basic' => 'The title page of this PDF is read when the NLP service is online. Ask the librarian to run the re-index, or try again later.',
+                default => 'The PDF has not been read yet. Try again in a few minutes.',
+            });
         }
 
         $parts = $this->parts($data);
