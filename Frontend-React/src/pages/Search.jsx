@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Search as SearchIcon } from 'lucide-react'
 import { api, qs, STATUSES } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { recordsPerPage } from '../lib/prefs'
 import RecordCard from '../components/RecordCard'
 import CiteModal from '../components/CiteModal'
 import ErrorBox from '../components/ErrorBox'
@@ -69,7 +70,7 @@ export default function Search() {
     const mine = ++latest.current
     setLoading(true)
     setError(null)
-    const common = { keyword, status, year, include: 'keywords,author', page, perPage: 10, author: author ? `*${author}*` : '' }
+    const common = { keyword, status, year, include: 'keywords,author', page, perPage: recordsPerPage(), author: author ? `*${author}*` : '' }
     const request = q
       ? api('GET', '/records/search' + qs({ ...common, q, order }))
       : api('GET', '/records' + qs({ ...common, sort: order === 'newest' || !q ? '-createdAt' : '' }))

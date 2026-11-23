@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api, csrfCookie, sessionHint, setUnauthorizedHandler } from './api'
 import { toast } from './notify'
+import { applyPrefs, resetPrefs } from './prefs'
 
 const AuthContext = createContext(null)
 
@@ -20,6 +21,7 @@ export function AuthProvider({ children }) {
 
   const clear = useCallback(() => {
     sessionHint.clear()
+    resetPrefs()
     setUser(null)
     setAbilities([])
   }, [])
@@ -28,6 +30,8 @@ export function AuthProvider({ children }) {
     const res = await api('GET', '/auth/me')
     setUser(res.data)
     setAbilities(res.data.abilities || [])
+    // the user's theme and list size (Settings page); a failure here must never block signing in
+    api('GET', '/settings').then((s) => applyPrefs(s.data?.mine)).catch(() => {})
     return res.data
   }, [])
 

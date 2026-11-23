@@ -3,6 +3,7 @@ import { Check, Globe, SlidersHorizontal } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { alertBox, ask, toast } from '../lib/notify'
+import { applyPrefs } from '../lib/prefs'
 
 const STAFF_ROLES = ['librarian', 'manager']
 
@@ -40,6 +41,7 @@ export default function Settings() {
     try {
       const response = await api('PUT', '/settings/me', mine)
       setMine(response.data?.mine || mine)
+      applyPrefs(response.data?.mine || mine)
       toast('Preferences saved')
     } catch (error) {
       alertBox('Could not save preferences', error.message)
