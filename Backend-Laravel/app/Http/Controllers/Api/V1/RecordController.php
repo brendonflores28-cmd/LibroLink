@@ -9,6 +9,7 @@ use App\Http\Requests\Api\V1\UpdateRecordRequest;
 use App\Http\Resources\V1\RecordResource;
 use App\Jobs\IndexRecord;
 use App\Models\Record;
+use App\Permissions\V1\Abilities;
 use App\Services\ActivityLogger;
 use App\Services\CitationService;
 use App\Services\NlpClient;
@@ -82,13 +83,49 @@ class RecordController extends APIController
     }
 
     /**
+     * Deleted records
+     *
+     * The records that were deleted and can still be restored. Librarian and manager only.
+     */
+    public function trashed(Request $request)
+    {
+        if (! $request->user()->tokenCan(Abilities::DeleteRecord)) {
+            return $this->notAuthorized();
+        }
+
+        return RecordResource::collection(
+            Record::onlyTrashed()->with(['keywords', 'author'])->latest('deleted_at')->paginate($this->perPage())->withQueryString()
+        );
+    }
+
+    /**
+     * Restore a deleted record
+     *
+     * Brings a deleted record back, with its PDF, keywords and chats.
+     */
+    public function restore(Request $request, int $id)
+    {
+        $record = Record::onlyTrashed()->findOrFail($id);
+
+        if (! $this->isAble('delete', $record)) {
+            return $this->notAuthorized('You are not authorized to restore that resource.');
+        }
+
+        $record->restore();
+        ActivityLogger::log('restore_record', $record);
+
+        return $this->ok('Record successfully restored', new RecordResource($record->load(['keywords', 'author'])));
+    }
+
+    /**
      * DELETE /api/v1/records/{record}
-     * Deletes the record, but only if the policy allows it.
+     * Deletes the record, but only if the policy allows it. The record is kept (soft delete)
+     * and can be restored with POST /records/{id}/restore.
      */
     public function destroy(Record $record)
     {
         if ($this->isAble('delete', $record)) {
-            app(NlpClient::class)->forget($record->id);
+            // the search index entry is kept on purpose, so a restored record is searchable again at once
             ActivityLogger::log('delete_record', $record);
             $record->delete();
 

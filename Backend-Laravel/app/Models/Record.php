@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,9 @@ class Record extends Model
 
     // Gives the model access to factories (used by seeders and tests).
     use HasFactory;
+
+    // Deleting only sets deleted_at, so a deleted record can be restored (criterion: archiving and recovery).
+    use SoftDeletes;
 
     /**
      * The user who wrote the record. Each record belongs to one user,

@@ -32,6 +32,8 @@ Route::middleware(['auth:sanctum', 'active', 'session.track', 'throttle:api'])->
 
     // Search, related records, citations
     Route::get('records/search', [RecordController::class, 'search'])->name('records.search');
+    Route::get('records/trashed', [RecordController::class, 'trashed'])->name('records.trashed');
+    Route::post('records/{id}/restore', [RecordController::class, 'restore'])->whereNumber('id')->name('records.restore');
     Route::get('records/{record}/related', [RecordController::class, 'related'])->name('records.related');
     Route::get('records/{record}/citations', [RecordController::class, 'citations'])->name('records.citations');
 
@@ -60,6 +62,7 @@ Route::middleware(['auth:sanctum', 'active', 'session.track', 'throttle:api'])->
     Route::delete('sessions/others', [SessionController::class, 'destroyOthers'])->name('sessions.others');
     Route::delete('sessions/{session}', [SessionController::class, 'destroy'])->name('sessions.destroy');
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+    Route::get('activity-logs/export', [ActivityLogController::class, 'export'])->middleware('throttle:10,1')->name('activity-logs.export');
 
     // Settings: read global + own, change global (staff), save own preferences (anyone)
     Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
