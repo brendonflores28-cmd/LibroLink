@@ -539,3 +539,11 @@ mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; 
   .table th, .table td { border-bottom: 1px solid #999 !important; }
   .stats > div { border: 1px solid #999 !important; }
 }
+
+/* Square design: every corner is square except on buttons (and the on/off switch, which is a control like a button).
+   The :not() list gives this rule more weight than any single class rule above, so it also wins over !important ones. */
+*:not(button, .btn, .btn-small, .btn-ghost, .btn-danger, .btn-link, .icon-btn, .msg-btn, .chip-btn, .pdf-link, .avatar, .mainnav a, [role='switch'], .swal2-styled) {
+  border-radius: 0 !important;
+}
+button, .btn, .btn-small, .btn-ghost, .btn-danger, .icon-btn, .msg-btn, .chip-btn, .pdf-link, .mainnav a, .swal2-styled { border-radius: 10px; }
+.avatar { border-radius: 50%; }
