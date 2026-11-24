@@ -22,15 +22,15 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="hero">
+        <section className="lp-hero">
           <div>
           <p className="eyebrow">Mindoro State University · Bongabong Campus</p>
-          <h1 className="hero-title">Every study of the campus, one library away.</h1>
-          <p className="hero-text">
+          <h1 className="lp-hero-title">Every study of the campus, one library away.</h1>
+          <p className="lp-hero-text">
             LibroLink is the research knowledge hub of the campus. Search theses, capstone projects and faculty
             publications by meaning, read the full copy, and ask questions about a paper with answers that point to the page.
           </p>
-          <div className="hero-actions">
+          <div className="lp-hero-actions">
             <Link className="btn" to="/login">Sign in</Link>
             <Link className="btn-ghost" to="/register">New student? Create an account</Link>
           </div>
