@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { HOME_BY_ROLE, useAuth } from './lib/auth'
 import Layout from './components/Layout'
+import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Home from './pages/Home'
@@ -25,8 +26,10 @@ import CookieNotice from './components/CookieNotice'
 
 function Protected({ children }) {
   const { user, loading } = useAuth()
+  const { pathname } = useLocation()
   if (loading) return <div className="boot">Loading LibroLink…</div>
-  if (!user) return <Navigate to="/login" replace />
+  // The front page is public: a visitor who is not signed in sees the landing page at /, and the sign-in form everywhere else.
+  if (!user) return pathname === '/' ? <Landing /> : <Navigate to="/login" replace />
   return children
 }
 
