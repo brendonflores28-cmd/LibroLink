@@ -25,6 +25,16 @@ async function expectNoStatusLetters(page) {
   await expect(page.locator('.status')).toHaveCount(0)
 }
 
+test('visitors see the landing page first, and protected pages still lead to sign in', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Every study of the campus')
+  await page.getByRole('link', { name: 'Create an account' }).first().click()
+  await expect(page).toHaveURL(/register/)
+  await page.goto('/records')
+  await expect(page).toHaveURL(/login/)
+  await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+})
+
 test.describe('login', () => {
   for (const [role, email] of Object.entries(USERS)) {
     test(`${role} signs in through the form`, async ({ page }) => {
