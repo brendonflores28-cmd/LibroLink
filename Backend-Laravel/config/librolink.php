@@ -12,7 +12,7 @@ return [
     'max_pdf_kb' => (int) env('LIBROLINK_MAX_PDF_KB', 51200),
 
     // Default number of questions a user may ask the assistant per day (FR-16).
-    'daily_question_limit' => (int) env('LIBROLINK_DAILY_QUESTION_LIMIT', 20),
+    'daily_question_limit' => (int) env('LIBROLINK_DAILY_QUESTION_LIMIT', 50),
 
     // Whether full-copy PDFs may be downloaded at all. Librarians and managers toggle
     // this through the settings API; it is the global switch for the download endpoint.

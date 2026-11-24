@@ -22,7 +22,9 @@ class UpdateGlobalSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'allowDownload' => ['required', 'boolean'],
+            'allowDownload' => ['required_without:dailyQuestionLimit', 'boolean'],
+            // Questions each user may ask the PDF assistant per day (the manager sets it on the Settings page).
+            'dailyQuestionLimit' => ['sometimes', 'integer', 'min:1', 'max:1000'],
         ];
     }
 }

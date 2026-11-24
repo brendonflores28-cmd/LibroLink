@@ -112,7 +112,10 @@ class Setting extends Model
      */
     public static function globalDefaults(): array
     {
-        return ['allowDownload' => (bool) config('librolink.allow_download', true)];
+        return [
+            'allowDownload' => (bool) config('librolink.allow_download', true),
+            'dailyQuestionLimit' => (int) config('librolink.daily_question_limit', 50),
+        ];
     }
 
     /**
@@ -125,6 +128,7 @@ class Setting extends Model
 
         $visibility = [
             'allowDownload' => ['manager', 'librarian', 'faculty', 'user'],
+            'dailyQuestionLimit' => ['manager'],
         ];
 
         return collect($visibility)
