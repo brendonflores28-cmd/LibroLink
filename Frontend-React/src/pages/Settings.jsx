@@ -15,6 +15,8 @@ export default function Settings() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [updatingGlobal, setUpdatingGlobal] = useState(false)
+  const isManager = role === 'manager'
+  const [limitText, setLimitText] = useState('')
 
   useEffect(() => {
     let active = true
@@ -23,6 +25,7 @@ export default function Settings() {
         if (!active) return
         setMine(response.data?.mine || {})
         setGlobal(response.data?.global || { allowDownload: true })
+        setLimitText(String(response.data?.global?.dailyQuestionLimit ?? ''))
       })
       .catch((error) => {
         if (active) alertBox('Could not load settings', error.message)
@@ -68,6 +71,25 @@ export default function Settings() {
       toast(allowDownload ? 'Downloads are allowed' : 'Downloads are disabled')
     } catch (error) {
       alertBox('Could not update download settings', error.message)
+    } finally {
+      setUpdatingGlobal(false)
+    }
+  }
+
+  async function saveLimit(event) {
+    event.preventDefault()
+    const dailyQuestionLimit = Number(limitText)
+    if (!Number.isInteger(dailyQuestionLimit) || dailyQuestionLimit < 1 || dailyQuestionLimit > 1000) {
+      alertBox('Check the limit', 'Enter a whole number from 1 to 1000.')
+      return
+    }
+    setUpdatingGlobal(true)
+    try {
+      const response = await api('PUT', '/settings/global', { dailyQuestionLimit })
+      setGlobal(response.data?.global || { ...global, dailyQuestionLimit })
+      toast(`Each user may now ask ${dailyQuestionLimit} questions a day`)
+    } catch (error) {
+      alertBox('Could not save the limit', error.message)
     } finally {
       setUpdatingGlobal(false)
     }
@@ -139,6 +161,27 @@ export default function Settings() {
                   onChange={changeDownloads}
                 />
               </label>
+              {isManager && (
+                <form className="settings-form" onSubmit={saveLimit}>
+                  <label htmlFor="daily-limit">
+                    <span>Ask PDF questions per user per day</span>
+                    <input
+                      id="daily-limit"
+                      type="number"
+                      min="1"
+                      max="1000"
+                      step="1"
+                      inputMode="numeric"
+                      value={limitText}
+                      onChange={(event) => setLimitText(event.target.value)}
+                    />
+                    <small className="muted">The same limit for every user (1 to 1000). It protects the free AI quota.</small>
+                  </label>
+                  <button className="btn settings-save" disabled={updatingGlobal}>
+                    <Check size={16} /> Save limit
+                  </button>
+                </form>
+              )}
             </section>
           )}
         </>

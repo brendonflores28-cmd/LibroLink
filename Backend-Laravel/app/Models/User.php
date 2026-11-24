@@ -71,7 +71,8 @@ class User extends Authenticatable
      */
     public function questionLimit(): int
     {
-        return $this->daily_question_limit ?? config('librolink.daily_question_limit');
+        // A limit set on this user wins; otherwise the limit the manager set for everyone; otherwise the default (50).
+        return (int) ($this->daily_question_limit ?? Setting::globalValue('dailyQuestionLimit', config('librolink.daily_question_limit')));
     }
 
     public function questionsAskedToday(): int

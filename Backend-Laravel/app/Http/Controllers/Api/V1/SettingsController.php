@@ -44,8 +44,23 @@ class SettingsController extends APIController
             return $this->notAuthorized('Only librarians and managers may change global settings.');
         }
 
-        Setting::setGlobal('allowDownload', $request->boolean('allowDownload'));
-        ActivityLogger::log('update_global_settings', details: ['allowDownload' => $request->boolean('allowDownload')]);
+        $changed = [];
+
+        if ($request->has('allowDownload')) {
+            Setting::setGlobal('allowDownload', $request->boolean('allowDownload'));
+            $changed['allowDownload'] = $request->boolean('allowDownload');
+        }
+
+        if ($request->has('dailyQuestionLimit')) {
+            if (! $request->user()->is_manager) {
+                return $this->notAuthorized('Only the manager may change the daily question limit.');
+            }
+
+            Setting::setGlobal('dailyQuestionLimit', $request->integer('dailyQuestionLimit'));
+            $changed['dailyQuestionLimit'] = $request->integer('dailyQuestionLimit');
+        }
+
+        ActivityLogger::log('update_global_settings', details: $changed);
 
         return $this->ok('Global settings updated', [
             'global' => Setting::globalFor($request->user()),

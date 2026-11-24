@@ -48,6 +48,32 @@ class SettingsTest extends TestCase
         ]);
     }
 
+    public function test_the_manager_sets_the_daily_question_limit_for_everyone(): void
+    {
+        [, $manager] = $this->login(['is_manager' => true]);
+        [$student, $studentHeaders] = $this->login();
+        [, $librarian] = $this->login(['role' => 'librarian']);
+
+        // the default is 50, shown only to the manager
+        $this->assertSame(50, $student->questionLimit());
+        $this->getJson('/api/v1/settings', $manager)->assertJsonPath('data.global.dailyQuestionLimit', 50);
+        $this->getJson('/api/v1/settings', $studentHeaders)->assertJsonMissingPath('data.global.dailyQuestionLimit');
+
+        $this->putJson('/api/v1/settings/global', ['dailyQuestionLimit' => 75], $manager)
+            ->assertOk()
+            ->assertJsonPath('data.global.dailyQuestionLimit', 75);
+        $this->assertSame(75, $student->fresh()->questionLimit());
+
+        // a limit set on one user wins over the global one
+        $student->forceFill(['daily_question_limit' => 5])->save();
+        $this->assertSame(5, $student->fresh()->questionLimit());
+
+        // only the manager may change it, and the value must be 1 to 1000
+        $this->putJson('/api/v1/settings/global', ['dailyQuestionLimit' => 10], $librarian)->assertStatus(403);
+        $this->putJson('/api/v1/settings/global', ['dailyQuestionLimit' => 0], $manager)->assertStatus(422);
+        $this->putJson('/api/v1/settings/global', ['dailyQuestionLimit' => 5000], $manager)->assertStatus(422);
+    }
+
     public function test_every_role_can_read_their_settings(): void
     {
         foreach ([[], ['role' => 'faculty'], ['role' => 'librarian'], ['is_manager' => true]] as $attributes) {
