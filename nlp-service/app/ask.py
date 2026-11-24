@@ -36,20 +36,39 @@ OVERVIEW = re.compile(
     r"\b(summar\w*|overview|tl;?dr|main idea|gist|"
     r"what('s|\s+is)\s+(this|the)\s+(paper|study|thesis|research|document|pdf|article|text)\s+(all\s+)?about|"
     r"what\s+is\s+this\s+about|what\s+does\s+(this|the)\s+(paper|study|thesis|research|document|pdf|article)\s+(say|discuss|cover)|"
-    r"purpose\s+of\s+(this|the)\s+(study|paper|research)|objectives?\s+of\s+(this|the)\s+(study|paper|research))\b",
+    r"purpose\s+of\s+(this|the)\s+(study|paper|research)|objectives?\s+of\s+(this|the)\s+(study|paper|research)|"
+    r"buod|tungkol\s+(saan|sa\s+ano)|ano\s+ang\s+(paksa|layunin)|ipaliwanag\s+(mo\s+)?(ang\s+)?(pag-?aaral|papel))\b",
     re.I,
 )
+TAGALOG = re.compile(
+    r"\b(ano|anong|paano|bakit|saan|sino|ilan|kailan|alin|tungkol|mga|ba|po|ito|nito|yung|iyong|ang|ng|sa|ay|na|naman|kung|gamit|para|"
+    r"pag-?aaral|resulta|natuklasan|kinalabasan|konklusyon|pamamaraan|layunin|suliranin|rekomendasyon|mungkahi|kalahok|buod|paki|pakisabi|sabihin|ipaliwanag)\b",
+    re.I,
+)
+STRONG_TAGALOG = re.compile(r"\b(ano|anong|paano|bakit|saan|sino|ilan|kailan|alin|tungkol|mga|ba|po|yung|naman|pakisabi|sabihin|ipaliwanag)\b", re.I)
+
+
+def is_tagalog(question: str) -> bool:
+    return bool(STRONG_TAGALOG.search(question)) or len(TAGALOG.findall(question)) >= 2
+
+
+def not_in_study(terms: list[str], tagalog: bool) -> str:
+    """The specific refusal: names what was asked about and says it is not part of this study."""
+    shown = ", ".join(f"“{t}”" for t in terms[:3])
+    if tagalog:
+        return f"Hindi kasama sa pag-aaral na ito ang {shown}. Magtanong tungkol sa nilalaman ng papel, tulad ng layunin, pamamaraan, respondent, resulta o konklusyon."
+    return f"{shown} {'is' if len(terms) == 1 else 'are'} not part of this study. Ask about what this paper covers, such as its objectives, methods, respondents, findings or conclusions."
 AUTHORSHIP = re.compile(
     r"\b(who\s+(wrote|authored|published|made)\s+(this|the)\s+(study|paper|thesis|research|document|pdf|article)|authors?\s+of\s+(this|the)|"
     r"who\s+(is|are)\s+the\s+(authors?|researchers?|writers?)|written\s+by|(this|the)\s+(study|paper|thesis)'?s?\s+authors?)\b",
     re.I,
 )
 INTENTS = [
-    (re.compile(r"finding|result|conclu|outcome|discover", re.I), "results findings revealed showed indicated conclusion recommendation"),
-    (re.compile(r"method|design|approach|procedure|instrument|sampl", re.I), "methodology research design instrument data gathering sampling statistical treatment"),
-    (re.compile(r"respondent|participant|sample|population|subject", re.I), "respondents participants sample population selected"),
-    (re.compile(r"problem|objective|purpose|aim", re.I), "statement of the problem objectives purpose of the study aimed to"),
-    (re.compile(r"recommend|future|suggest", re.I), "recommendations future researchers suggested"),
+    (re.compile(r"finding|result|conclu|outcome|discover|resulta|natuklasan|kinalabasan|konklusyon", re.I), "results findings revealed showed indicated conclusion recommendation"),
+    (re.compile(r"method|design|approach|procedure|instrument|sampl|pamamaraan|metodo|disenyo", re.I), "methodology research design instrument data gathering sampling statistical treatment"),
+    (re.compile(r"respondent|participant|sample|population|subject|kalahok|sumali", re.I), "respondents participants sample population selected"),
+    (re.compile(r"problem|objective|purpose|aim|layunin|suliranin", re.I), "statement of the problem objectives purpose of the study aimed to"),
+    (re.compile(r"recommend|future|suggest|rekomendasyon|mungkahi", re.I), "recommendations future researchers suggested"),
     (re.compile(r"contribut|significan|importan|impact|implication|benefit|role of|usefulness", re.I), "contribution significance of the study benefits objectives results conclusion recommendation"),
     (re.compile(r"\bwhere\b|location|conducted|place", re.I), "located in barangays municipality province city study area locale site"),
 ]
@@ -60,6 +79,13 @@ authors author mention mentioned say says said tell find found give gave list ma
 
 def refused() -> dict:
     return {"answer": NOT_FOUND, "sources": [], "answered_by_llm": False, "found": False}
+
+
+def not_found_about(question: str, missing: list[str], tagalog: bool) -> dict:
+    """Refusal that names the thing asked about, using the user's own spelling of it."""
+    words = [w for w in re.findall(r"[\w][\w\-]*", question) if any(w.lower().startswith(m[:5]) for m in missing)]
+    shown = list(dict.fromkeys(words)) or missing
+    return {"answer": not_in_study(shown, tagalog), "sources": [], "answered_by_llm": False, "found": False}
 
 
 def is_off_topic(question: str) -> bool:
@@ -116,15 +142,20 @@ def _rescore(question_vector: np.ndarray, ranked: list[dict]) -> list[dict]:
     return sorted(top, key=lambda p: -p["score"])
 
 
-def _missing_terms(question: str, pages: list[str]) -> float:
-    """Share of the question's topic words that appear nowhere in the PDF (prefix match, so "recommend" finds "recommendations")."""
+def _missing_list(question: str, pages: list[str]) -> tuple[list[str], int]:
+    """The question's topic words that appear nowhere in the PDF (prefix match, so "recommend" finds "recommendations"), and how many topic words there are."""
     terms = [t for t in dict.fromkeys(lexical.tokens(question)) if t not in GENERIC]
     if not terms:
-        return 0.0
+        return [], 0
     vocab = set(lexical.tokens(" ".join(pages)))
     prefixes = {w[:5] for w in vocab if len(w) >= 5}
-    missing = [t for t in terms if t not in vocab and not (len(t) >= 5 and t[:5] in prefixes)]
-    return len(missing) / len(terms)
+    return [t for t in terms if t not in vocab and not (len(t) >= 5 and t[:5] in prefixes)], len(terms)
+
+
+def _missing_terms(question: str, pages: list[str]) -> float:
+    """Share of the question's topic words that appear nowhere in the PDF."""
+    missing, total = _missing_list(question, pages)
+    return len(missing) / total if total else 0.0
 
 
 def answer(record_id: int, question: str, history: list[dict]) -> dict:
@@ -136,8 +167,16 @@ def answer(record_id: int, question: str, history: list[dict]) -> dict:
     if not chunks:
         return refused()
 
-    overview = bool(OVERVIEW.search(question))
-    authorship = bool(AUTHORSHIP.search(question))
+    # Filipino, Taglish or misspelled questions: let the LLM restate them as a clean English search query first.
+    tagalog = is_tagalog(question)
+    english = question
+    if tagalog or _missing_terms(question, pages) >= config.ASK_MAX_MISSING:
+        english = llm.rewrite(question, history) or question
+    # Tagalog words can only be judged against an English paper after they were restated in English.
+    judge = None if (tagalog and english == question) else english
+
+    overview = bool(OVERVIEW.search(question) or OVERVIEW.search(english))
+    authorship = bool(AUTHORSHIP.search(question) or AUTHORSHIP.search(english))
 
     if overview or authorship:
         # Broad questions are answered from the opening of the PDF itself (title page, abstract, introduction).
@@ -150,20 +189,22 @@ def answer(record_id: int, question: str, history: list[dict]) -> dict:
             return refused()
     else:
         # Short follow-ups ("what about the respondents?") borrow the previous question for retrieval.
-        query = question
-        if history and len(question.split()) < 6:
-            query = f"{history[-1]['question']} {question}"
-        hint = " ".join(extra for rx, extra in INTENTS if rx.search(question))
+        query = english
+        if history and len(english.split()) < 6:
+            query = f"{history[-1]['question']} {english}"
+        hint = " ".join(extra for rx, extra in INTENTS if rx.search(question) or rx.search(english))
         vector = embeddings.embed_one(f"{query} {hint}".strip())
         ranked = store.top_chunks(record_id, vector, config.TOP_K + 3, f"{query} {hint}".strip())
         if not ranked:
             return refused()
         ranked = _rescore(vector, ranked) + ranked[5:]
+        missing, total = _missing_list(judge, pages) if judge else ([], 0)
+        absent = bool(total) and len(missing) / total >= config.ASK_MAX_MISSING
+        # The question names things the PDF never mentions (a product, a place, a person): say so, specifically.
+        if absent and ranked[0]["cos"] < config.ASK_STRONG_COS:
+            return not_found_about(question, missing, tagalog)
         if ranked[0]["score"] < config.ASK_MIN_SCORE:
-            return refused()
-        # The question names things the PDF never mentions (a product, a place, a person): not answerable from it.
-        if _missing_terms(question, pages) >= config.ASK_MAX_MISSING and ranked[0]["cos"] < config.ASK_STRONG_COS:
-            return refused()
+            return not_found_about(question, missing, tagalog) if missing else refused()
         floor = ranked[0]["score"] * config.ASK_PASSAGE_RATIO
         passages = [p for p in ranked if p["score"] >= max(floor, config.ASK_MIN_SCORE * 0.8)][: config.TOP_K]
         # A person or the study's own contribution: the title page names who did what, so give the writer page 1 too.
@@ -171,12 +212,18 @@ def answer(record_id: int, question: str, history: list[dict]) -> dict:
             passages.append({"page": 1, "text": re.sub(r"\s+", " ", pages[0]).strip()[:1500], "score": ranked[0]["score"]})
 
     sources = [{"page": p["page"], "text": p["text"][:500], "score": p["score"]} for p in passages]
-    written = llm.answer(question, passages, history)
+    asked = question if english == question else f"{question}\n(English meaning: {english})"
+    written = llm.answer(asked, passages, history)
 
     if written is None:  # no key, or the provider failed: show the PDF's own passages
-        return {"answer": extractive(question, passages, overview), "sources": sources, "answered_by_llm": False, "found": True}
+        return {"answer": extractive(english, passages, overview), "sources": sources, "answered_by_llm": False, "found": True}
 
     written = llm.clean_citations(written, passages)
-    if written.strip() == NOT_FOUND or not llm.is_supported(written, passages):
+    specific = re.match(r"\s*NOT_IN_PDF:\s*(.+)", written, re.S)
+    if specific:  # the model says what was asked about is not part of this study
+        return {"answer": specific.group(1).strip(), "sources": [], "answered_by_llm": True, "found": False}
+    if written.strip() == NOT_FOUND:
         return refused()
+    if not llm.is_supported(written, passages):  # the written answer drifted from the PDF: show the PDF's own sentences instead
+        return {"answer": extractive(english, passages, overview), "sources": sources, "answered_by_llm": False, "found": True}
     return {"answer": written, "sources": sources, "answered_by_llm": True, "found": True}

@@ -41,7 +41,9 @@ How to answer:
 - You may reason over the text: combine facts from several pages, compare them, and state what they imply (for example, describe the contribution of a person or of the study from the objectives, findings and conclusions). Say "the document suggests" when you infer rather than quote.
 - Every fact must come from the document. Never add outside knowledge, definitions, examples or opinions the document does not support. Copy numbers, names and terms exactly as written.
 - If the document only partly answers, answer the part it supports and say plainly what it does not state.
-- If the document contains nothing relevant, or the request is a greeting, small talk, math, a joke, a poem or any general-knowledge question not about this document, reply with exactly this sentence and nothing else: "{$fixed}"
+- Language: the user may write in English, Filipino/Tagalog or Taglish, and may misspell words. Understand the meaning even when words are misspelled or abbreviated, and reply in the same language the user used (Tagalog question, Tagalog answer). Keep names, numbers and technical terms exactly as written in the document.
+- If the user asks about a specific person, product, place, method or topic that the document does not mention (for example a car brand in a study about mental health), reply with "NOT_IN_PDF: " followed by ONE short sentence in the user's language that names that thing and says it is not part of this study, plus a few words on what the study is about. Example: "NOT_IN_PDF: Mercedes-Benz is not part of this study; this paper is about university mental health initiatives."
+- If the request is a greeting, small talk, math, a joke, a poem or any general-knowledge question not about this document, reply with exactly this sentence and nothing else: "{$fixed}"
 - After each statement cite its page as (p. N), using the page labels in the text.
 - Format: start with a one-sentence direct answer, then up to 5 short bullet points ("- ") if there is more to say. Plain text only, no bold or headings. Keep it under 160 words.
 PROMPT;
@@ -75,6 +77,11 @@ PROMPT;
 
         $text = $this->cleanCitations(trim($text), array_keys($pages));
 
+        // The model says the thing asked about is not in this study: show that specific sentence, not the generic refusal.
+        if (preg_match('/^NOT_IN_PDF:\s*(.+)$/su', $text, $notIn)) {
+            return $this->refused(trim($notIn[1]));
+        }
+
         if ($text === '' || trim($text) === ChatMessage::NOT_FOUND || ! $this->isSupported($text, $pages)) {
             return $this->refused();
         }
@@ -98,7 +105,7 @@ PROMPT;
         return ['answer' => $text, 'sources' => $sources, 'answered_by_llm' => true, 'found' => true];
     }
 
-    private const GENERIC = '/\b(summar\w*|overview|about this|main (finding|result|point)s?|findings?|results?|conclusions?)\b/i';
+    private const GENERIC = '/\b(summar\w*|overview|about this|main (finding|result|point)s?|findings?|results?|conclusions?|buod|resulta|natuklasan|konklusyon|tungkol saan)\b/iu';
 
     private const STOP = 'the a an and or of to in on for with by from at is are was were be been this that these those what which who whom how why when where does did do it its as about study paper document used use';
 
@@ -285,6 +292,11 @@ PROMPT;
             if (! str_contains($source, $number)) {
                 return false;
             }
+        }
+
+        // An answer in Filipino shares few words with an English paper: only the numbers (checked above) can be verified.
+        if (preg_match('/\b(ang|ng|mga|sa|ay|na|ito|nito|para|ayon|batay|pag-aaral|resulta)\b.*\b(ang|ng|mga|sa|ay|na|ito|nito|para|ayon|batay|pag-aaral|resulta)\b/iu', $body)) {
+            return true;
         }
 
         preg_match_all('/[a-z][a-z\-\']{3,}/i', mb_strtolower($body), $words);
