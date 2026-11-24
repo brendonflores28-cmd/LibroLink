@@ -540,12 +540,12 @@ mark { background: #fff1b8; color: inherit; padding: 0 2px; border-radius: 3px; 
   .stats > div { border: 1px solid #999 !important; }
 }
 
-/* Square design: every corner is square except on buttons (and the on/off switch, which is a control like a button).
+/* Square design: every corner is square, buttons included. Only the avatar (a photo circle) and the on/off switch stay round.
    The :not() list gives this rule more weight than any single class rule above, so it also wins over !important ones. */
 *:not(button, .btn, .btn-small, .btn-ghost, .btn-danger, .btn-link, .icon-btn, .msg-btn, .chip-btn, .pdf-link, .avatar, .mainnav a, [role='switch'], .swal2-styled) {
   border-radius: 0 !important;
 }
-button, .btn, .btn-small, .btn-ghost, .btn-danger, .icon-btn, .msg-btn, .chip-btn, .pdf-link, .mainnav a, .swal2-styled { border-radius: 10px; }
+button, .btn, .btn-small, .btn-ghost, .btn-danger, .icon-btn, .msg-btn, .chip-btn, .pdf-link, .mainnav a, .swal2-styled { border-radius: 0 !important; } /* buttons are square too */
 .avatar { border-radius: 50%; }
 
 /* Book design: LibroLink = "libro" (Spanish/Italian for book). Parchment paper, serif text, a leather-bound spine
