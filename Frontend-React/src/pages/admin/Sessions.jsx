@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { api, qs } from '../../lib/api'
-import SessionList from '../../components/SessionList'
 import ErrorBox from '../../components/ErrorBox'
 import Pagination from '../../components/Pagination'
 
@@ -20,9 +19,7 @@ export default function Sessions() {
   return (
     <div>
       <h1>Session logs</h1>
-      <p className="muted">Everyone who is signed in, and every sign-in event. End a session to sign that device out at once.</p>
-      <SessionList all />
-      <h2>Sign-in history</h2>
+      <p className="muted">Every sign-in event: logins, failed logins, logouts, registrations and ended sessions.</p>
       <ErrorBox error={error} />
       <div className="toolbar">
         <select value={action} onChange={(e) => { setAction(e.target.value); setPage(1) }} aria-label="Action filter">
